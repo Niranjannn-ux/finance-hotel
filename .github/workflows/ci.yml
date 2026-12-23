@@ -1,0 +1,64 @@
+name: Django & PostgreSQL CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: hotel_finance_db
+          POSTGRES_USER: hotel_finance_user
+          POSTGRES_PASSWORD: hotel_finance_pass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.development
+      SECRET_KEY: ci-test-secret-key-not-for-production
+      DEBUG: "True"
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      DB_NAME: hotel_finance_db
+      DB_USER: hotel_finance_user
+      DB_PASSWORD: hotel_finance_pass
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Django system check & migration consistency check
+        run: |
+          python manage.py check --database default
+          python manage.py makemigrations --check --dry-run
+          python manage.py migrate
+
+      - name: Validate OpenAPI / Swagger schema
+        run: python manage.py spectacular --file /tmp/schema.yml
+
+      - name: Run pytest suite against PostgreSQL
+        run: pytest
