@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="hf-page-toolbar">
+  <div>
+    <h6 class="text-muted mb-0">Live financial overview powered by Cash Management &amp; Online Payments APIs</h6>
+  </div>
+  <div class="hf-filter-group">
+    <input type="date" id="dash-date" class="form-control form-control-sm" />
+    <input type="month" id="dash-month" class="form-control form-control-sm" />
+    <button id="dash-refresh" class="btn btn-primary btn-sm">
+      <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+    </button>
+  </div>
+</div>
+
+<!-- Warnings for unentered daily balances -->
+<div id="dash-alerts" class="mb-3"></div>
+
+<!-- Row 1: Primary Today KPIs -->
+<div class="row g-2 g-sm-3 mb-3">
+  <div class="col-6 col-md-6 col-xl-3">
+    <div class="hf-kpi-card hf-accent-primary">
+      <div class="hf-kpi-label">Today's Total Business</div>
+      <div id="kpi-total-business" class="hf-kpi-value money">—</div>
+      <div class="hf-kpi-sub d-none d-sm-block">Total Cash + Total Online Payment Income</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-6 col-xl-3">
+    <div class="hf-kpi-card hf-accent-rose">
+      <div class="hf-kpi-label">Today's Cash Expenses</div>
+      <div id="kpi-cash-expense" class="hf-kpi-value money">—</div>
+      <div class="hf-kpi-sub d-none d-sm-block">Active daily cash disbursements</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-6 col-xl-3">
+    <div class="hf-kpi-card hf-accent-amber">
+      <div class="hf-kpi-label">Today's Online Expenses</div>
+      <div id="kpi-online-expense" class="hf-kpi-value money">—</div>
+      <div class="hf-kpi-sub d-none d-sm-block">Online Payments outflows</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-6 col-xl-3">
+    <div class="hf-kpi-card hf-accent-teal">
+      <div class="hf-kpi-label">Today's Online Income</div>
+      <div id="kpi-online-income" class="hf-kpi-value money">—</div>
+      <div class="hf-kpi-sub d-none d-sm-block">Online Payments receipts</div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 2: Actual Available Balances -->
+<div class="row g-2 g-sm-3 mb-4">
+  <div class="col-6 col-md-4">
+    <div class="hf-kpi-card hf-accent-indigo">
+      <div class="hf-kpi-label">Physical Cash Balance</div>
+      <div id="kpi-physical-cash" class="hf-kpi-value money">—</div>
+      <div class="hf-kpi-sub d-none d-sm-block">Manually counted cash remaining</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="hf-kpi-card hf-accent-indigo">
+      <div class="hf-kpi-label">Online Closing Balance</div>
+      <div id="kpi-online-closing" class="hf-kpi-value money">—</div>
+      <div class="hf-kpi-sub d-none d-sm-block">Opening + Online Income − Online Expense</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="hf-kpi-card hf-accent-emerald">
+      <div class="hf-kpi-label">Today's Total Balance</div>
+      <div id="kpi-total-balance" class="hf-kpi-value money text-success">—</div>
+      <div class="hf-kpi-sub">Physical Cash Balance + Online Closing Balance</div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 3: Charts & Monthly Summary -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-7 col-xl-8">
+    <div class="hf-card p-3 p-lg-4 h-100">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-graph-up me-2 text-primary"></i>Daily Business History (Last 14 Days)</h6>
+        <a href="{% url 'page-history' %}" class="btn btn-outline-secondary btn-sm">Full History</a>
+      </div>
+      <div class="hf-chart-lg">
+        <canvas id="history-chart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5 col-xl-4">
+    <div class="hf-card p-3 p-lg-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-calendar3 me-2 text-teal"></i>Monthly Summary (<span id="monthly-label">—</span>)</h6>
+      <ul class="list-group list-group-flush small">
+        <li class="list-group-item d-flex justify-content-between px-0">
+          <span class="text-muted">Active Business Days</span>
+          <strong id="m-active-days">—</strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between px-0">
+          <span class="text-muted">Monthly Total Business</span>
+          <strong id="m-total-business" class="money">—</strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between px-0">
+          <span class="text-muted">Average Daily Business</span>
+          <strong id="m-avg-business" class="money">—</strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between px-0">
+          <span class="text-muted">Monthly Cash Expenses</span>
+          <strong id="m-cash-exp" class="money">—</strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between px-0">
+          <span class="text-muted">Monthly Online Expenses</span>
+          <strong id="m-online-exp" class="money">—</strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between px-0">
+          <span class="text-muted">Monthly Online Income</span>
+          <strong id="m-online-inc" class="money">—</strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between px-0">
+          <span class="text-muted">Monthly Total Expense</span>
+          <strong id="m-total-exp" class="money text-danger">—</strong>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- Row 4: Expense Breakdown & Income Breakdown -->
+<div class="row g-3">
+  <div class="col-xl-6">
+    <div class="hf-card p-3 p-lg-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-pie-chart me-2 text-danger"></i>Monthly Expense Breakdown</h6>
+      <div class="row align-items-center">
+        <div class="col-sm-5 mb-3 mb-sm-0">
+          <div class="hf-chart-donut"><canvas id="expense-chart"></canvas></div>
+        </div>
+        <div class="col-sm-7">
+          <div class="table-responsive">
+            <table class="table table-sm align-middle small mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Category</th>
+                  <th class="text-end">Cash</th>
+                  <th class="text-end">Online</th>
+                  <th class="text-end">Total</th>
+                </tr>
+              </thead>
+              <tbody id="expense-breakdown-body">
+                <tr><td colspan="4" class="text-center text-muted py-3">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-6">
+    <div class="hf-card p-3 p-lg-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-bar-chart me-2 text-success"></i>Monthly Online Income Breakdown</h6>
+      <div class="row align-items-center">
+        <div class="col-sm-5 mb-3 mb-sm-0">
+          <div class="hf-chart-donut"><canvas id="income-chart"></canvas></div>
+        </div>
+        <div class="col-sm-7">
+          <div class="table-responsive">
+            <table class="table table-sm align-middle small mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Income Source</th>
+                  <th class="text-end">Entries</th>
+                  <th class="text-end">Total</th>
+                </tr>
+              </thead>
+              <tbody id="income-breakdown-body">
+                <tr><td colspan="3" class="text-center text-muted py-3">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/pages/dashboard.js' %}"></script>
+{% endblock %}

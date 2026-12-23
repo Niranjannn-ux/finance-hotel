@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div id="admin-denied" class="alert alert-danger d-none">
+  Administrator privileges are required to manage users and view audit logs.
+</div>
+
+<div id="admin-content" class="d-none">
+  <div class="row g-3 g-lg-4 mb-4">
+    <div class="col-lg-4">
+      <div class="hf-card p-3 p-lg-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-person-plus me-2 text-primary"></i>Create Staff / Admin User</h6>
+        <form id="user-create-form">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Username</label>
+            <input type="text" id="u-username" class="form-control form-control-sm" required />
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">First Name</label>
+              <input type="text" id="u-first" class="form-control form-control-sm" />
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Last Name</label>
+              <input type="text" id="u-last" class="form-control form-control-sm" />
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Email</label>
+            <input type="email" id="u-email" class="form-control form-control-sm" />
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Role</label>
+              <select id="u-role" class="form-select form-select-sm">
+                <option value="STAFF">Staff</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Phone</label>
+              <input type="text" id="u-phone" class="form-control form-control-sm" />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Initial Password (min 8 chars)</label>
+            <input type="password" id="u-password" class="form-control form-control-sm" required minlength="8" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm w-100">Create User</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <div class="hf-card p-3 p-lg-4">
+        <h6 class="fw-bold mb-3">Authorized Users</h6>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small">
+            <thead class="table-light">
+              <tr>
+                <th>User</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audit Logs Section -->
+  <div class="hf-card p-3 p-lg-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h6 class="fw-bold mb-0"><i class="bi bi-shield-check me-2 text-success"></i>Recent Financial Audit Trail</h6>
+      <button id="audit-refresh-btn" class="btn btn-outline-secondary btn-sm">Refresh Logs</button>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle small">
+        <thead class="table-light">
+          <tr>
+            <th>Timestamp</th>
+            <th>User</th>
+            <th>Action</th>
+            <th>Record</th>
+            <th>Details / Reason</th>
+          </tr>
+        </thead>
+        <tbody id="audit-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/pages/users.js' %}"></script>
+{% endblock %}

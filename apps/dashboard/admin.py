@@ -1,0 +1,1 @@
+"""Dashboard app admin placeholder."""

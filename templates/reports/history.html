@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="hf-card p-3 p-lg-4 mb-4">
+  <div class="row g-2 g-sm-3 align-items-end">
+    <div class="col-6 col-md-4 col-lg-3">
+      <label class="form-label small fw-semibold">Start Date</label>
+      <input type="date" id="hist-start" class="form-control form-control-sm" />
+    </div>
+    <div class="col-6 col-md-4 col-lg-3">
+      <label class="form-label small fw-semibold">End Date</label>
+      <input type="date" id="hist-end" class="form-control form-control-sm" />
+    </div>
+    <div class="col-12 col-md-4 col-lg-3">
+      <button id="hist-load-btn" class="btn btn-primary btn-sm w-100 w-md-auto">
+        <i class="bi bi-funnel me-1"></i>Generate Range Report
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Period Aggregates -->
+<div class="row g-2 g-sm-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="hf-kpi-card hf-accent-primary">
+      <div class="hf-kpi-label">Period Total Business</div>
+      <div id="h-total-business" class="hf-kpi-value money">—</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="hf-kpi-card hf-accent-rose">
+      <div class="hf-kpi-label">Period Total Expense</div>
+      <div id="h-total-expense" class="hf-kpi-value money">—</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="hf-kpi-card hf-accent-teal">
+      <div class="hf-kpi-label">Period Online Income</div>
+      <div id="h-online-income" class="hf-kpi-value money">—</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="hf-kpi-card hf-accent-emerald">
+      <div class="hf-kpi-label">Latest Total Balance</div>
+      <div id="h-latest-balance" class="hf-kpi-value money text-success">—</div>
+      <div id="h-latest-date" class="hf-kpi-sub">As of latest active date</div>
+    </div>
+  </div>
+</div>
+
+<div class="hf-card p-3 p-lg-4">
+  <h6 class="fw-bold mb-3">Daily Financial Breakdown</h6>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small">
+      <thead class="table-light">
+        <tr>
+          <th>Date</th>
+          <th class="text-end">Cash Exp</th>
+          <th class="text-end">Phys Cash Bal</th>
+          <th class="text-end">Total Cash</th>
+          <th class="text-end">Online Exp</th>
+          <th class="text-end">Online Inc</th>
+          <th class="text-end">Online Close Bal</th>
+          <th class="text-end">Total Business</th>
+          <th class="text-end">Total Balance</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="hist-tbody">
+        <tr><td colspan="10" class="text-center text-muted py-4">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/pages/history.js' %}"></script>
+{% endblock %}

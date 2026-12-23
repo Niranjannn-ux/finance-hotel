@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="hf-page-toolbar">
+  <div>
+    <h6 class="text-muted mb-0">Online Payments account — record daily online expenses</h6>
+  </div>
+  <div class="hf-filter-group">
+    <label for="oe-date-filter" class="small fw-semibold mb-0">Business Date:</label>
+    <input type="date" id="oe-date-filter" class="form-control form-control-sm" />
+  </div>
+</div>
+
+<!-- Online Payments Summary Strip -->
+<div class="row g-2 g-sm-3 mb-4">
+  <div class="col-6 col-md-4">
+    <div class="hf-kpi-card hf-accent-amber">
+      <div class="hf-kpi-label">Total Online Expense</div>
+      <div id="oe-total-expense" class="hf-kpi-value money">—</div>
+      <div class="hf-kpi-sub d-none d-sm-block">Sum of active online expenses</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="hf-kpi-card hf-accent-teal">
+      <div class="hf-kpi-label">Total Online Income</div>
+      <div id="oe-total-income" class="hf-kpi-value money">—</div>
+      <div class="hf-kpi-sub d-none d-sm-block">Sum of active online income</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="hf-kpi-card hf-accent-primary">
+      <div class="hf-kpi-label">Total Online Payment Income</div>
+      <div id="oe-gross-volume" class="hf-kpi-value money">—</div>
+      <div class="hf-kpi-sub">Gross volume (Online Expense + Online Income)</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 g-lg-4">
+  <div class="col-lg-5 col-xl-4">
+    <!-- Add Online Expense -->
+    <div class="hf-card p-3 p-lg-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-arrow-up-right-circle me-2 text-warning"></i>Record Online Expense</h6>
+      <form id="online-expense-form">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Existing Expense Category</label>
+          <select id="oe-category-select" class="form-select">
+            <option value="">— Choose category or enter new below —</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Or Create New Reusable Expense Name</label>
+          <input type="text" id="oe-category-new" class="form-control" placeholder="e.g. Online Supplier Payment, Electricity Bill" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Amount (₹)</label>
+          <input type="number" step="0.01" min="0.01" id="oe-amount" class="form-control" required placeholder="0.00" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Note (Optional)</label>
+          <textarea id="oe-note" class="form-control" rows="2" placeholder="UPI reference / invoice details"></textarea>
+        </div>
+        <button type="submit" id="oe-submit-btn" class="btn btn-primary w-100">
+          <i class="bi bi-check2-circle me-1"></i>Save Online Expense
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7 col-xl-8">
+    <div class="hf-card p-3 p-lg-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h6 class="fw-bold mb-0">Online Expenses for Selected Date</h6>
+        <a href="{% url 'page-online-income' %}" class="btn btn-outline-success btn-sm">Go to Online Income</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small">
+          <thead class="table-light">
+            <tr>
+              <th>Expense Name</th>
+              <th>Note</th>
+              <th>By</th>
+              <th class="text-end">Amount</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody id="oe-tbody">
+            <tr><td colspan="5" class="text-center text-muted py-4">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/pages/online_expenses.js' %}"></script>
+{% endblock %}

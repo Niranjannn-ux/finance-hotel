@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="hf-page-toolbar">
+  <div>
+    <h6 class="text-muted mb-0">Record daily cash expenses and manually enter the physical cash balance remaining</h6>
+  </div>
+  <div class="hf-filter-group">
+    <label for="cash-date-filter" class="small fw-semibold mb-0">Business Date:</label>
+    <input type="date" id="cash-date-filter" class="form-control form-control-sm" />
+  </div>
+</div>
+
+<!-- Live Cash Summary Cards -->
+<div class="row g-2 g-sm-3 mb-4">
+  <div class="col-6 col-md-4">
+    <div class="hf-kpi-card hf-accent-rose">
+      <div class="hf-kpi-label">Total Cash Expense</div>
+      <div id="sum-cash-expense" class="hf-kpi-value money">—</div>
+      <div class="hf-kpi-sub d-none d-sm-block">Sum of active cash expenses</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="hf-kpi-card hf-accent-indigo">
+      <div class="hf-kpi-label">Physical Cash Balance</div>
+      <div id="sum-physical-cash" class="hf-kpi-value money">—</div>
+      <div id="sum-physical-cash-status" class="hf-kpi-sub">Manually entered</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="hf-kpi-card hf-accent-primary">
+      <div class="hf-kpi-label">Total Cash</div>
+      <div id="sum-total-cash" class="hf-kpi-value money text-primary">—</div>
+      <div class="hf-kpi-sub">Total Cash Expense + Physical Cash Balance</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 g-lg-4">
+  <!-- Left Column: Forms -->
+  <div class="col-lg-5 col-xl-4">
+    <!-- Add Cash Expense Form -->
+    <div class="hf-card p-3 p-lg-4 mb-3 mb-lg-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle me-2 text-primary"></i>Add Cash Expense</h6>
+      <form id="cash-expense-form">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Select Existing Expense Category</label>
+          <select id="cash-category-select" class="form-select">
+            <option value="">— Choose category or type a new one below —</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Or Create New Reusable Expense Name</label>
+          <input type="text" id="cash-category-new" class="form-control" placeholder="e.g. Chicken, Vegetables, Gas, Rice" />
+          <div class="form-text">New names are saved automatically for reuse in future entries.</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Amount (₹)</label>
+          <input type="number" step="0.01" min="0.01" id="cash-amount" class="form-control" required placeholder="0.00" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Note / Description (Optional)</label>
+          <textarea id="cash-note" class="form-control" rows="2" placeholder="Vendor bill number or details"></textarea>
+        </div>
+        <button type="submit" id="cash-submit-btn" class="btn btn-primary w-100">
+          <i class="bi bi-check2-circle me-1"></i>Save Cash Expense
+        </button>
+      </form>
+    </div>
+
+    <!-- Physical Cash Balance Form -->
+    <div class="hf-card p-3 p-lg-4">
+      <h6 class="fw-bold mb-2"><i class="bi bi-safe2 me-2 text-success"></i>Manual Physical Cash Balance</h6>
+      <p class="small text-muted mb-3">
+        Enter the actual physical cash counted after today's cash expenses. This value is never auto-derived.
+      </p>
+      <form id="cash-balance-form">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Actual Physical Cash Balance (₹)</label>
+          <input type="number" step="0.01" min="0.00" id="physical-cash-input" class="form-control" required placeholder="0.00" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Note (Optional)</label>
+          <input type="text" id="physical-cash-note" class="form-control" placeholder="e.g. Verified evening counter cash" />
+        </div>
+        <button type="submit" class="btn btn-success w-100">
+          <i class="bi bi-save me-1"></i>Save Physical Cash Balance
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Right Column: Expense List -->
+  <div class="col-lg-7 col-xl-8">
+    <div class="hf-card p-3 p-lg-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-list-ul me-2 text-primary"></i>Cash Expenses for Selected Date</h6>
+        <a href="{% url 'page-daily-report' %}" class="btn btn-outline-primary btn-sm">View Daily Report</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small">
+          <thead class="table-light">
+            <tr>
+              <th>Expense Name</th>
+              <th>Note</th>
+              <th>By</th>
+              <th class="text-end">Amount</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody id="cash-expenses-tbody">
+            <tr><td colspan="5" class="text-center text-muted py-4">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/pages/cash.js' %}"></script>
+{% endblock %}

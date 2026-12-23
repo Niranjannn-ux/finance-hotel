@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="row g-3 g-lg-4">
+  <!-- Left: 58mm Thermal Paper Live Preview -->
+  <div class="col-lg-5 col-xl-4">
+    <div class="hf-card p-3 p-lg-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-receipt me-2 text-primary"></i>58mm Receipt Preview</h6>
+        <input type="date" id="pr-date" class="form-control form-control-sm" style="width: auto;" />
+      </div>
+
+      <div class="thermal-paper-wrapper mb-3">
+        <div id="thermal-receipt-paper" class="thermal-paper">Loading receipt preview...</div>
+      </div>
+
+      <div class="d-grid gap-2">
+        <button id="pr-print-btn" class="btn btn-primary">
+          <i class="bi bi-printer me-1"></i>Print Daily Report (Active Mode)
+        </button>
+        <button id="pr-rawbt-btn" class="btn btn-success btn-sm" type="button">
+          <i class="bi bi-bluetooth me-1"></i>Bluetooth Print on Phone (RawBT ESC/POS)
+        </button>
+        <div class="row g-2">
+          <div class="col-6">
+            <button id="pr-test-btn" class="btn btn-outline-secondary btn-sm w-100">
+              <i class="bi bi-wrench me-1"></i>Test Print
+            </button>
+          </div>
+          <div class="col-6">
+            <button id="pr-browser-print" class="btn btn-outline-dark btn-sm w-100" onclick="window.print()">
+              <i class="bi bi-file-earmark-pdf me-1"></i>Browser Print
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="pr-meta" class="small text-muted text-center mt-2"></div>
+    </div>
+  </div>
+
+  <!-- Right: Printer Configuration & Print Jobs History -->
+  <div class="col-lg-7 col-xl-8">
+    <div class="hf-card p-3 p-lg-4 mb-3 mb-lg-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-sliders me-2 text-teal"></i>ESC/POS Printer Configuration</h6>
+        <span id="pr-mode-badge" class="badge text-bg-info text-dark">—</span>
+      </div>
+
+      <form id="printer-config-form">
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Hotel Header Name</label>
+            <input type="text" id="cfg-hotel-name" class="form-control form-control-sm" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Connection Interface</label>
+            <select id="cfg-conn-type" class="form-select form-select-sm">
+              <option value="PREVIEW">Preview / Test Mode (No Hardware Required)</option>
+              <option value="NETWORK">Network ESC/POS (TCP/IP)</option>
+              <option value="USB">USB ESC/POS</option>
+              <option value="SERIAL">Serial / Bluetooth COM</option>
+              <option value="FILE">System Device File</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Hotel Address</label>
+            <input type="text" id="cfg-hotel-address" class="form-control form-control-sm" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Hotel Phone</label>
+            <input type="text" id="cfg-hotel-phone" class="form-control form-control-sm" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Line Width (58mm=32)</label>
+            <input type="number" min="24" max="48" id="cfg-width" class="form-control form-control-sm" value="32" />
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Network IP / Host</label>
+            <input type="text" id="cfg-net-host" class="form-control form-control-sm" placeholder="192.168.1.50" />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold">Port</label>
+            <input type="number" id="cfg-net-port" class="form-control form-control-sm" value="9100" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">USB Vendor ID</label>
+            <input type="text" id="cfg-usb-vid" class="form-control form-control-sm" placeholder="0x0416" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">USB Product ID</label>
+            <input type="text" id="cfg-usb-pid" class="form-control form-control-sm" placeholder="0x5011" />
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold">Bluetooth / Serial Port</label>
+            <input type="text" id="cfg-serial-port" class="form-control form-control-sm" placeholder="/dev/cu.MTP-2 or COM4" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Baudrate</label>
+            <input type="number" id="cfg-serial-baud" class="form-control form-control-sm" value="9600" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Device File Path (Optional)</label>
+            <input type="text" id="cfg-dev-file" class="form-control form-control-sm" placeholder="/dev/usb/lp0" />
+          </div>
+        </div>
+
+        <button type="submit" id="cfg-save-btn" class="btn btn-success btn-sm d-none" data-admin-only>
+          <i class="bi bi-save me-1"></i>Save Printer Configuration
+        </button>
+        <div id="cfg-readonly-note" class="small text-muted d-none">
+          Printer settings can only be modified by Administrators.
+        </div>
+      </form>
+    </div>
+
+    <div class="hf-card p-3 p-lg-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-clock-history me-2 text-secondary"></i>Recent Print Jobs</h6>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle small">
+          <thead class="table-light">
+            <tr>
+              <th>Time</th>
+              <th>Type</th>
+              <th>Report Date</th>
+              <th>Mode</th>
+              <th>Status</th>
+              <th>User</th>
+            </tr>
+          </thead>
+          <tbody id="pr-jobs-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/pages/printing.js' %}"></script>
+{% endblock %}
