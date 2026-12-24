@@ -169,6 +169,51 @@ window.HotelAPI = (function () {
     return data;
   }
 
+  async function fetchBlob(url, retry = true) {
+    const headers = {};
+    const token = getAccessToken();
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+    const resp = await fetch(url, { method: "GET", headers });
+    if (resp.status === 401 && retry && getRefreshToken()) {
+      const refreshed = await refreshAccessToken();
+      if (refreshed) return fetchBlob(url, false);
+      clearSession();
+      window.location.href = "/login/";
+      throw new Error("Session expired. Please sign in again.");
+    }
+    if (!resp.ok) {
+      throw new Error(`Export failed (${resp.status}).`);
+    }
+    return resp.blob();
+  }
+
+  function saveBlobAsFile(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  async function shareFileOrDownload({ blob, filename, mimeType, title, text }) {
+    const file = new File([blob], filename, { type: mimeType });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title, text });
+        return "shared";
+      } catch (err) {
+        if (err && err.name === "AbortError") return "cancelled";
+      }
+    }
+    saveBlobAsFile(blob, filename);
+    return "downloaded";
+  }
+
   return {
     getAccessToken,
     getRefreshToken,
@@ -180,6 +225,9 @@ window.HotelAPI = (function () {
     escapeHtml,
     generateRequestId,
     showToast,
+    fetchBlob,
+    saveBlobAsFile,
+    shareFileOrDownload,
     get: (url) => request(url, { method: "GET" }),
     post: (url, body) => request(url, { method: "POST", body: JSON.stringify(body) }),
     put: (url, body) => request(url, { method: "PUT", body: JSON.stringify(body) }),

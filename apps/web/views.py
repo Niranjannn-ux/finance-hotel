@@ -11,7 +11,7 @@ class BasePageView(TemplateView):
         context = super().get_context_data(**kwargs)
         context["page_title"] = self.page_title
         context["active_nav"] = self.active_nav
-        context["hotel_name"] = getattr(settings, "HOTEL_NAME", "Grand Heritage Hotel")
+        context["hotel_name"] = getattr(settings, "HOTEL_NAME", "Janatha Hotel")
         return context
 
 

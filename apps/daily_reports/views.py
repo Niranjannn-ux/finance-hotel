@@ -1,5 +1,6 @@
 """API views for Daily and Date-Range Financial Reports."""
 from datetime import date as date_cls, timedelta
+from django.http import HttpResponse
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.types import OpenApiTypes
@@ -11,6 +12,11 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import IsStaffOrAdmin
 from apps.core.pagination import StandardResultsSetPagination
 from apps.core.utils import get_client_ip
+from .exporters import (
+    build_whatsapp_report_text,
+    render_daily_report_pdf,
+    render_daily_report_png,
+)
 from .models import DailyReportSnapshot
 from .serializers import DailyReportSnapshotSerializer, SnapshotRequestSerializer
 from .services import (
@@ -142,4 +148,98 @@ class DailyReportSnapshotViewSet(viewsets.ModelViewSet):
         return Response(
             DailyReportSnapshotSerializer(snapshot).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+def _parse_report_date(request) -> date_cls:
+    date_str = request.query_params.get("date")
+    if not date_str:
+        return timezone.localdate()
+    return date_cls.fromisoformat(date_str)
+
+
+class DailyReportExportPDFView(APIView):
+    """Download the consolidated Daily Financial Report as a vector A4 PDF."""
+
+    permission_classes = [IsStaffOrAdmin]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("date", OpenApiTypes.DATE, description="Report date (YYYY-MM-DD)")
+        ],
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY},
+        summary="Export daily financial report as PDF",
+    )
+    def get(self, request):
+        try:
+            target_date = _parse_report_date(request)
+        except ValueError:
+            return Response(
+                {"detail": "Invalid date format. Expected YYYY-MM-DD."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        report = generate_daily_report(target_date)
+        pdf_bytes = render_daily_report_pdf(report)
+        filename = f"Janatha_Hotel_Daily_Report_{target_date.isoformat()}.pdf"
+        resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return resp
+
+
+class DailyReportExportImageView(APIView):
+    """Download the consolidated Daily Financial Report as a high-res PNG image."""
+
+    permission_classes = [IsStaffOrAdmin]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("date", OpenApiTypes.DATE, description="Report date (YYYY-MM-DD)")
+        ],
+        responses={(200, "image/png"): OpenApiTypes.BINARY},
+        summary="Export daily financial report as PNG image",
+    )
+    def get(self, request):
+        try:
+            target_date = _parse_report_date(request)
+        except ValueError:
+            return Response(
+                {"detail": "Invalid date format. Expected YYYY-MM-DD."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        report = generate_daily_report(target_date)
+        png_bytes = render_daily_report_png(report)
+        filename = f"Janatha_Hotel_Daily_Report_{target_date.isoformat()}.png"
+        resp = HttpResponse(png_bytes, content_type="image/png")
+        resp["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return resp
+
+
+class DailyReportWhatsAppTextView(APIView):
+    """Return formatted Daily Financial Report text ready for WhatsApp sharing."""
+
+    permission_classes = [IsStaffOrAdmin]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("date", OpenApiTypes.DATE, description="Report date (YYYY-MM-DD)")
+        ],
+        responses={200: OpenApiTypes.OBJECT},
+        summary="Get WhatsApp-formatted daily financial report text",
+    )
+    def get(self, request):
+        try:
+            target_date = _parse_report_date(request)
+        except ValueError:
+            return Response(
+                {"detail": "Invalid date format. Expected YYYY-MM-DD."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        report = generate_daily_report(target_date)
+        return Response(
+            {
+                "date": target_date,
+                "filename_base": f"Janatha_Hotel_Daily_Report_{target_date.isoformat()}",
+                "text": build_whatsapp_report_text(report),
+            },
+            status=status.HTTP_200_OK,
         )

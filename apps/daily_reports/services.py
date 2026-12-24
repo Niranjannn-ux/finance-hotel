@@ -4,16 +4,39 @@ Delegates cash and online calculations to their dedicated service modules
 so financial logic is never duplicated.
 """
 from datetime import date as date_cls, timedelta
+from decimal import Decimal
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 from apps.audit_logs.models import AuditAction
 from apps.audit_logs.services import record_audit_log
 from apps.cash_management.models import CashExpense, DailyCashBalance
-from apps.cash_management.services import calculate_daily_cash_summary
+from apps.cash_management.services import calculate_daily_cash_summary, compute_cash_totals
 from apps.core.validators import ZERO, quantize_money
 from apps.online_payments.models import DailyOnlineBalance, OnlineExpense, OnlineIncome
-from apps.online_payments.services import calculate_daily_online_summary
+from apps.online_payments.services import calculate_daily_online_summary, compute_online_totals
 from .models import DailyReportSnapshot
+
+
+def compute_final_summary(*, cash_totals: dict, online_totals: dict) -> dict:
+    """
+    Single source of truth for consolidated final financial summary:
+      Total Business = Total Cash + Total Online Income
+      Total Expense  = Total Cash Expense + Total Online Expense
+      Total Balance  = Total Business - Total Expense
+    """
+    total_business = quantize_money(
+        cash_totals["total_cash"] + online_totals["total_online_income"]
+    )
+    total_expense = quantize_money(
+        cash_totals["total_cash_expense"] + online_totals["total_online_expense"]
+    )
+    total_balance = quantize_money(total_business - total_expense)
+    return {
+        "total_business": total_business,
+        "total_expense": total_expense,
+        "total_balance": total_balance,
+    }
 
 
 def generate_daily_report(target_date: date_cls) -> dict:
@@ -24,18 +47,18 @@ def generate_daily_report(target_date: date_cls) -> dict:
       Total Cash                  = Total Cash Expense + Physical Cash Balance
       Total Online Payment Income = Total Online Expense + Total Online Income  (gross volume)
       Online Net Movement         = Total Online Income - Total Online Expense
-      Online Closing Balance      = Online Opening Balance + Total Online Income - Total Online Expense
+      Online Closing Balance      = Online Opening Balance + Online Net Movement
 
-      Total Business              = Total Cash + Total Online Payment Income
+      Total Business              = Total Cash + Total Online Income
       Total Expense               = Total Cash Expense + Total Online Expense
-      Total Balance               = Physical Cash Balance + Online Closing Balance
+      Total Balance               = Total Business - Total Expense
     """
     cash = calculate_daily_cash_summary(target_date)
     online = calculate_daily_online_summary(target_date)
-
-    total_business = quantize_money(cash["total_cash"] + online["total_online_payment_income"])
-    total_expense = quantize_money(cash["total_cash_expense"] + online["total_online_expense"])
-    total_balance = quantize_money(cash["physical_cash_balance"] + online["online_closing_balance"])
+    final_summary = compute_final_summary(cash_totals=cash, online_totals=online)
+    total_business = final_summary["total_business"]
+    total_expense = final_summary["total_expense"]
+    total_balance = final_summary["total_balance"]
 
     snapshot = DailyReportSnapshot.objects.select_related("finalized_by").filter(
         date=target_date
@@ -151,7 +174,8 @@ def generate_date_range_report(
     include_empty_days: bool = False,
 ) -> dict:
     """
-    Generate a consolidated report over [start_date, end_date].
+    Generate a consolidated report over [start_date, end_date] using 6 bulk SQL queries
+    (eliminating N+1 per-day queries) while reusing the exact canonical Decimal formula helpers.
     Sums period flow figures across days while reporting point-in-time closing balances
     from the latest active day rather than summing balances across dates.
     """
@@ -160,11 +184,55 @@ def generate_date_range_report(
     if (end_date - start_date).days > 366:
         raise ValueError("Date range cannot exceed 366 days.")
 
+    cash_exp_by_date: dict[date_cls, Decimal] = {
+        row["date"]: quantize_money(row["total"] or ZERO)
+        for row in CashExpense.active_objects.filter(date__range=(start_date, end_date))
+        .values("date")
+        .annotate(total=Sum("amount"))
+    }
+    cash_bal_by_date: dict[date_cls, Decimal] = {
+        d: quantize_money(val)
+        for d, val in DailyCashBalance.objects.filter(date__range=(start_date, end_date)).values_list(
+            "date", "physical_cash_balance"
+        )
+    }
+    online_exp_by_date: dict[date_cls, Decimal] = {
+        row["date"]: quantize_money(row["total"] or ZERO)
+        for row in OnlineExpense.active_objects.filter(date__range=(start_date, end_date))
+        .values("date")
+        .annotate(total=Sum("amount"))
+    }
+    online_inc_by_date: dict[date_cls, Decimal] = {
+        row["date"]: quantize_money(row["total"] or ZERO)
+        for row in OnlineIncome.active_objects.filter(date__range=(start_date, end_date))
+        .values("date")
+        .annotate(total=Sum("amount"))
+    }
+    online_open_by_date: dict[date_cls, Decimal] = {
+        d: quantize_money(val)
+        for d, val in DailyOnlineBalance.objects.filter(
+            date__range=(start_date, end_date)
+        ).values_list("date", "opening_balance")
+    }
+    finalized_by_date: dict[date_cls, bool] = dict(
+        DailyReportSnapshot.objects.filter(date__range=(start_date, end_date)).values_list(
+            "date", "is_finalized"
+        )
+    )
+
     if include_empty_days:
         total_days = (end_date - start_date).days + 1
         target_dates = [start_date + timedelta(days=i) for i in range(total_days)]
     else:
-        target_dates = get_active_business_dates(start_date, end_date)
+        active_dates = (
+            set(cash_exp_by_date.keys())
+            | set(cash_bal_by_date.keys())
+            | set(online_exp_by_date.keys())
+            | set(online_inc_by_date.keys())
+            | set(online_open_by_date.keys())
+            | set(finalized_by_date.keys())
+        )
+        target_dates = sorted(active_dates)
 
     daily_reports = []
     sum_cash_expense = ZERO
@@ -177,10 +245,16 @@ def generate_date_range_report(
     sum_total_expense = ZERO
 
     for d in target_dates:
-        rep = generate_daily_report(d)
-        cash = rep["cash_section"]
-        online = rep["online_payments_section"]
-        summary = rep["final_summary"]
+        cash = compute_cash_totals(
+            total_cash_expense=cash_exp_by_date.get(d, ZERO),
+            physical_cash_balance=cash_bal_by_date.get(d, ZERO),
+        )
+        online = compute_online_totals(
+            total_online_expense=online_exp_by_date.get(d, ZERO),
+            total_online_income=online_inc_by_date.get(d, ZERO),
+            online_opening_balance=online_open_by_date.get(d, ZERO),
+        )
+        summary = compute_final_summary(cash_totals=cash, online_totals=online)
 
         sum_cash_expense += cash["total_cash_expense"]
         sum_total_cash += cash["total_cash"]
@@ -205,7 +279,7 @@ def generate_date_range_report(
                 "total_business": summary["total_business"],
                 "total_expense": summary["total_expense"],
                 "total_balance": summary["total_balance"],
-                "is_finalized": rep["snapshot"]["is_finalized"],
+                "is_finalized": finalized_by_date.get(d, False),
             }
         )
 

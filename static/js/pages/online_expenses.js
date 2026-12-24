@@ -9,6 +9,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   const noteInput = document.getElementById("oe-note");
   const expenseForm = document.getElementById("online-expense-form");
   const tbody = document.getElementById("oe-tbody");
+  const editModalEl = document.getElementById("editOnlineExpenseModal");
+  const editForm = document.getElementById("edit-oe-form");
+  const editIdInput = document.getElementById("edit-oe-id");
+  const editCatSelect = document.getElementById("edit-oe-category");
+  const editCatNew = document.getElementById("edit-oe-category-new");
+  const editAmountInput = document.getElementById("edit-oe-amount");
+  const editNoteInput = document.getElementById("edit-oe-note");
+  let currentExpenses = [];
 
   dateFilter.value = HotelAPI.todayISO();
 
@@ -16,9 +24,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const resp = await HotelAPI.get("/api/v1/expense-categories/?scope=ONLINE&active_only=true&page_size=100");
       const items = resp.results || [];
+      const optionsHtml = items
+        .map((c) => `<option value="${c.id}">${HotelAPI.escapeHtml(c.name)}</option>`)
+        .join("");
       catSelect.innerHTML =
-        '<option value="">— Choose category or enter new below —</option>' +
-        items.map((c) => `<option value="${c.id}">${HotelAPI.escapeHtml(c.name)}</option>`).join("");
+        '<option value="">— Choose category or enter new below —</option>' + optionsHtml;
+      if (editCatSelect) {
+        editCatSelect.innerHTML = optionsHtml;
+      }
     } catch (err) {
       HotelAPI.showToast(err.message, "danger");
     }
@@ -32,10 +45,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       document.getElementById("oe-total-income").textContent = HotelAPI.formatINR(data.total_online_income);
       document.getElementById("oe-gross-volume").textContent = HotelAPI.formatINR(data.total_online_payment_income);
 
-      if (!data.expenses.length) {
+      currentExpenses = data.expenses || [];
+      if (!currentExpenses.length) {
         tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No online expenses recorded for this date.</td></tr>';
       } else {
-        tbody.innerHTML = data.expenses
+        tbody.innerHTML = currentExpenses
           .map(
             (e) => `
             <tr>
@@ -43,7 +57,10 @@ document.addEventListener("DOMContentLoaded", async () => {
               <td class="text-muted">${HotelAPI.escapeHtml(e.note || "—")}</td>
               <td><span class="badge text-bg-light border">${HotelAPI.escapeHtml(e.created_by || "—")}</span></td>
               <td class="text-end money">${HotelAPI.formatINR(e.amount)}</td>
-              <td class="text-end">
+              <td class="text-end text-nowrap">
+                <button class="btn btn-outline-primary btn-sm edit-oe-btn me-1" data-id="${e.id}" title="Edit expense">
+                  <i class="bi bi-pencil"></i>
+                </button>
                 <button class="btn btn-outline-danger btn-sm cancel-oe-btn" data-id="${e.id}" title="Cancel transaction">
                   <i class="bi bi-x-circle"></i>
                 </button>
@@ -94,6 +111,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   tbody.addEventListener("click", async (e) => {
+    const editBtn = e.target.closest(".edit-oe-btn");
+    if (editBtn) {
+      const item = currentExpenses.find((x) => String(x.id) === String(editBtn.dataset.id));
+      if (!item) return;
+      editIdInput.value = item.id;
+      editCatSelect.value = String(item.category_id);
+      editCatNew.value = "";
+      editAmountInput.value = item.amount;
+      editNoteInput.value = item.note || "";
+      bootstrap.Modal.getOrCreateInstance(editModalEl).show();
+      return;
+    }
+
     const btn = e.target.closest(".cancel-oe-btn");
     if (!btn) return;
     const reason = window.prompt("Enter cancellation reason:", "Correction");
@@ -104,6 +134,34 @@ document.addEventListener("DOMContentLoaded", async () => {
       await loadOnlineSummary();
     } catch (err) {
       HotelAPI.showToast(err.message, "danger");
+    }
+  });
+
+  editForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = editIdInput.value;
+    const newName = editCatNew.value.trim();
+    const payload = {
+      amount: editAmountInput.value.trim(),
+      note: editNoteInput.value.trim(),
+    };
+    if (newName) {
+      payload.category = null;
+      payload.category_name = newName;
+    } else {
+      payload.category = Number(editCatSelect.value);
+    }
+    const saveBtn = document.getElementById("edit-oe-save-btn");
+    saveBtn.disabled = true;
+    try {
+      await HotelAPI.patch(`/api/v1/online-payments/expenses/${id}/`, payload);
+      bootstrap.Modal.getOrCreateInstance(editModalEl).hide();
+      HotelAPI.showToast("Online expense updated.");
+      await Promise.all([loadCategories(), loadOnlineSummary()]);
+    } catch (err) {
+      HotelAPI.showToast(err.message, "danger");
+    } finally {
+      saveBtn.disabled = false;
     }
   });
 

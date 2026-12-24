@@ -97,8 +97,45 @@
     </div>
   </div>
 </div>
+
+<!-- Edit Online Income Modal -->
+<div class="modal fade" id="editOnlineIncomeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2 text-success"></i>Edit Online Income</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="edit-oi-form">
+        <input type="hidden" id="edit-oi-id" />
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Income Source</label>
+            <select id="edit-oi-source" class="form-select"></select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Or Change to New Income Source Name (Optional)</label>
+            <input type="text" id="edit-oi-source-new" class="form-control" placeholder="Leave blank to keep selected source" />
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Amount (₹)</label>
+            <input type="number" step="0.01" min="0.01" id="edit-oi-amount" class="form-control" required />
+          </div>
+          <div class="mb-0">
+            <label class="form-label small fw-semibold">Note (Optional)</label>
+            <input type="text" id="edit-oi-note" class="form-control" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" id="edit-oi-save-btn" class="btn btn-success btn-sm"><i class="bi bi-save me-1"></i>Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/pages/online_income.js' %}"></script>
+<script src="{% static 'js/pages/online_income.js' %}?v=2"></script>
 {% endblock %}

@@ -9,6 +9,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   const noteInput = document.getElementById("oi-note");
   const form = document.getElementById("online-income-form");
   const tbody = document.getElementById("oi-tbody");
+  const editModalEl = document.getElementById("editOnlineIncomeModal");
+  const editForm = document.getElementById("edit-oi-form");
+  const editIdInput = document.getElementById("edit-oi-id");
+  const editSourceSelect = document.getElementById("edit-oi-source");
+  const editSourceNew = document.getElementById("edit-oi-source-new");
+  const editAmountInput = document.getElementById("edit-oi-amount");
+  const editNoteInput = document.getElementById("edit-oi-note");
+  let currentIncomes = [];
 
   dateFilter.value = HotelAPI.todayISO();
 
@@ -16,9 +24,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const resp = await HotelAPI.get("/api/v1/income-categories/?active_only=true&page_size=100");
       const items = resp.results || [];
+      const optionsHtml = items
+        .map((c) => `<option value="${c.id}">${HotelAPI.escapeHtml(c.name)}</option>`)
+        .join("");
       sourceSelect.innerHTML =
-        '<option value="">— Choose income source or enter new below —</option>' +
-        items.map((c) => `<option value="${c.id}">${HotelAPI.escapeHtml(c.name)}</option>`).join("");
+        '<option value="">— Choose income source or enter new below —</option>' + optionsHtml;
+      if (editSourceSelect) {
+        editSourceSelect.innerHTML = optionsHtml;
+      }
     } catch (err) {
       HotelAPI.showToast(err.message, "danger");
     }
@@ -33,10 +46,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       document.getElementById("oi-gross-volume").textContent = HotelAPI.formatINR(data.total_online_payment_income);
       document.getElementById("oi-closing-bal").textContent = HotelAPI.formatINR(data.online_closing_balance);
 
-      if (!data.incomes.length) {
+      currentIncomes = data.incomes || [];
+      if (!currentIncomes.length) {
         tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No online income recorded for this date.</td></tr>';
       } else {
-        tbody.innerHTML = data.incomes
+        tbody.innerHTML = currentIncomes
           .map(
             (i) => `
             <tr>
@@ -44,7 +58,10 @@ document.addEventListener("DOMContentLoaded", async () => {
               <td class="text-muted">${HotelAPI.escapeHtml(i.note || "—")}</td>
               <td><span class="badge text-bg-light border">${HotelAPI.escapeHtml(i.created_by || "—")}</span></td>
               <td class="text-end money text-success">${HotelAPI.formatINR(i.amount)}</td>
-              <td class="text-end">
+              <td class="text-end text-nowrap">
+                <button class="btn btn-outline-primary btn-sm edit-oi-btn me-1" data-id="${i.id}" title="Edit income">
+                  <i class="bi bi-pencil"></i>
+                </button>
                 <button class="btn btn-outline-danger btn-sm cancel-oi-btn" data-id="${i.id}" title="Cancel transaction">
                   <i class="bi bi-x-circle"></i>
                 </button>
@@ -95,6 +112,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   tbody.addEventListener("click", async (e) => {
+    const editBtn = e.target.closest(".edit-oi-btn");
+    if (editBtn) {
+      const item = currentIncomes.find((x) => String(x.id) === String(editBtn.dataset.id));
+      if (!item) return;
+      editIdInput.value = item.id;
+      editSourceSelect.value = String(item.income_source_id);
+      editSourceNew.value = "";
+      editAmountInput.value = item.amount;
+      editNoteInput.value = item.note || "";
+      bootstrap.Modal.getOrCreateInstance(editModalEl).show();
+      return;
+    }
+
     const btn = e.target.closest(".cancel-oi-btn");
     if (!btn) return;
     const reason = window.prompt("Enter cancellation reason:", "Correction");
@@ -105,6 +135,34 @@ document.addEventListener("DOMContentLoaded", async () => {
       await loadOnlineSummary();
     } catch (err) {
       HotelAPI.showToast(err.message, "danger");
+    }
+  });
+
+  editForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = editIdInput.value;
+    const newName = editSourceNew.value.trim();
+    const payload = {
+      amount: editAmountInput.value.trim(),
+      note: editNoteInput.value.trim(),
+    };
+    if (newName) {
+      payload.income_source = null;
+      payload.income_source_name = newName;
+    } else {
+      payload.income_source = Number(editSourceSelect.value);
+    }
+    const saveBtn = document.getElementById("edit-oi-save-btn");
+    saveBtn.disabled = true;
+    try {
+      await HotelAPI.patch(`/api/v1/online-payments/income/${id}/`, payload);
+      bootstrap.Modal.getOrCreateInstance(editModalEl).hide();
+      HotelAPI.showToast("Online income updated.");
+      await Promise.all([loadSources(), loadOnlineSummary()]);
+    } catch (err) {
+      HotelAPI.showToast(err.message, "danger");
+    } finally {
+      saveBtn.disabled = false;
     }
   });
 

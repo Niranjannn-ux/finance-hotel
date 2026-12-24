@@ -9,6 +9,39 @@
     <button id="dr-load-btn" class="btn btn-primary btn-sm"><i class="bi bi-search me-1"></i>Load</button>
   </div>
   <div class="hf-filter-group">
+    <div class="btn-group">
+      <button type="button" class="btn btn-success btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-whatsapp me-1"></i>WhatsApp / Export
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+        <li>
+          <button type="button" id="dr-wa-text-btn" class="dropdown-item">
+            <i class="bi bi-whatsapp text-success me-2"></i>Send Text on WhatsApp
+          </button>
+        </li>
+        <li>
+          <button type="button" id="dr-wa-img-btn" class="dropdown-item">
+            <i class="bi bi-image text-primary me-2"></i>Share Image (PNG) to WhatsApp
+          </button>
+        </li>
+        <li>
+          <button type="button" id="dr-wa-pdf-btn" class="dropdown-item">
+            <i class="bi bi-file-earmark-pdf text-danger me-2"></i>Share PDF to WhatsApp
+          </button>
+        </li>
+        <li><hr class="dropdown-divider" /></li>
+        <li>
+          <button type="button" id="dr-save-pdf-btn" class="dropdown-item">
+            <i class="bi bi-download text-danger me-2"></i>Save as PDF File
+          </button>
+        </li>
+        <li>
+          <button type="button" id="dr-save-img-btn" class="dropdown-item">
+            <i class="bi bi-download text-primary me-2"></i>Save as Image (PNG)
+          </button>
+        </li>
+      </ul>
+    </div>
     <button id="dr-finalize-btn" class="btn btn-outline-success btn-sm">
       <i class="bi bi-lock me-1"></i>Save / Finalize Snapshot
     </button>
@@ -147,7 +180,7 @@
       <div class="hf-kpi-card hf-accent-primary">
         <div class="hf-kpi-label">Total Business</div>
         <div id="dr-total-business" class="hf-kpi-value money">—</div>
-        <div class="hf-kpi-sub d-none d-sm-block">Total Cash + Total Online Payment Income</div>
+        <div class="hf-kpi-sub d-none d-sm-block">Total Cash + Total Online Income</div>
       </div>
     </div>
     <div class="col-6 col-md-4">
@@ -161,7 +194,7 @@
       <div class="hf-kpi-card hf-accent-emerald">
         <div class="hf-kpi-label">Total Balance</div>
         <div id="dr-total-balance" class="hf-kpi-value money text-success">—</div>
-        <div class="hf-kpi-sub">Physical Cash Balance + Online Closing Balance</div>
+        <div class="hf-kpi-sub">Total Business − Total Expense</div>
       </div>
     </div>
   </div>
@@ -201,5 +234,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/pages/daily_report.js' %}"></script>
+<script src="{% static 'js/pages/daily_report.js' %}?v=2"></script>
 {% endblock %}

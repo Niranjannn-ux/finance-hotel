@@ -165,6 +165,61 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  async function handleExport(kind, mode) {
+    const selectedDate = dateInput.value || HotelAPI.todayISO();
+    const isPdf = kind === "pdf";
+    const endpoint = isPdf
+      ? `/api/v1/daily-reports/export/pdf/?date=${encodeURIComponent(selectedDate)}`
+      : `/api/v1/daily-reports/export/image/?date=${encodeURIComponent(selectedDate)}`;
+    const filename = `Janatha_Hotel_Daily_Report_${selectedDate}.${isPdf ? "pdf" : "png"}`;
+    const mimeType = isPdf ? "application/pdf" : "image/png";
+
+    try {
+      const blob = await HotelAPI.fetchBlob(endpoint);
+      if (mode === "download") {
+        HotelAPI.saveBlobAsFile(blob, filename);
+        HotelAPI.showToast(`Saved ${filename}`);
+        return;
+      }
+      const outcome = await HotelAPI.shareFileOrDownload({
+        blob,
+        filename,
+        mimeType,
+        title: `Janatha Hotel Daily Report (${selectedDate})`,
+        text: `Janatha Hotel Daily Financial Report for ${selectedDate}`,
+      });
+      if (outcome === "shared") {
+        HotelAPI.showToast("Report shared.");
+      } else if (outcome === "downloaded") {
+        HotelAPI.showToast(
+          `Saved ${filename}. Attach it in WhatsApp to send.`,
+          "info"
+        );
+        window.open("https://web.whatsapp.com/", "_blank", "noopener");
+      }
+    } catch (err) {
+      HotelAPI.showToast(err.message, "danger");
+    }
+  }
+
+  document.getElementById("dr-wa-text-btn").addEventListener("click", async () => {
+    const selectedDate = dateInput.value || HotelAPI.todayISO();
+    try {
+      const data = await HotelAPI.get(
+        `/api/v1/daily-reports/export/whatsapp-text/?date=${encodeURIComponent(selectedDate)}`
+      );
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(data.text)}`;
+      window.open(waUrl, "_blank", "noopener");
+    } catch (err) {
+      HotelAPI.showToast(err.message, "danger");
+    }
+  });
+
+  document.getElementById("dr-wa-img-btn").addEventListener("click", () => handleExport("png", "share"));
+  document.getElementById("dr-wa-pdf-btn").addEventListener("click", () => handleExport("pdf", "share"));
+  document.getElementById("dr-save-pdf-btn").addEventListener("click", () => handleExport("pdf", "download"));
+  document.getElementById("dr-save-img-btn").addEventListener("click", () => handleExport("png", "download"));
+
   loadBtn.addEventListener("click", loadReport);
   dateInput.addEventListener("change", loadReport);
   loadReport();

@@ -34,6 +34,23 @@
             </button>
           </div>
         </div>
+        <div class="row g-2">
+          <div class="col-4">
+            <button id="pr-wa-btn" class="btn btn-outline-success btn-sm w-100" type="button">
+              <i class="bi bi-whatsapp me-1"></i>WhatsApp
+            </button>
+          </div>
+          <div class="col-4">
+            <button id="pr-save-pdf-btn" class="btn btn-outline-danger btn-sm w-100" type="button">
+              <i class="bi bi-file-earmark-pdf me-1"></i>Save PDF
+            </button>
+          </div>
+          <div class="col-4">
+            <button id="pr-save-img-btn" class="btn btn-outline-primary btn-sm w-100" type="button">
+              <i class="bi bi-image me-1"></i>Save Image
+            </button>
+          </div>
+        </div>
       </div>
       <div id="pr-meta" class="small text-muted text-center mt-2"></div>
     </div>
@@ -143,5 +160,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/pages/printing.js' %}"></script>
+<script src="{% static 'js/pages/printing.js' %}?v=2"></script>
 {% endblock %}

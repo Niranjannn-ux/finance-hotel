@@ -238,6 +238,19 @@ def upsert_daily_cash_balance(
     return created, True
 
 
+def compute_cash_totals(
+    *, total_cash_expense: Decimal, physical_cash_balance: Decimal
+) -> dict:
+    """Single source of truth for cash arithmetic: Total Cash = Total Cash Expense + Physical Cash Balance."""
+    exp = quantize_money(total_cash_expense)
+    phys = quantize_money(physical_cash_balance)
+    return {
+        "total_cash_expense": exp,
+        "physical_cash_balance": phys,
+        "total_cash": quantize_money(exp + phys),
+    }
+
+
 def calculate_daily_cash_summary(target_date: date_cls) -> dict:
     """
     Single source of truth for daily cash calculations:
@@ -245,23 +258,21 @@ def calculate_daily_cash_summary(target_date: date_cls) -> dict:
       Physical Cash Balance = Manually entered physical cash balance for the date
       Total Cash = Total Cash Expense + Physical Cash Balance
     """
-    expenses_qs = (
+    expenses = list(
         CashExpense.active_objects.select_related("category", "created_by")
         .filter(date=target_date)
         .order_by("created_at", "id")
     )
+    raw_expense_total = sum((exp.amount for exp in expenses), ZERO)
 
-    agg = expenses_qs.aggregate(total=Sum("amount"))
-    total_cash_expense = quantize_money(agg["total"] or ZERO)
-
-    balance_record = DailyCashBalance.objects.select_related("created_by", "updated_by").filter(
-        date=target_date
+    balance_record = DailyCashBalance.objects.filter(date=target_date).only(
+        "id", "physical_cash_balance", "note"
     ).first()
     is_cash_balance_entered = balance_record is not None
-    physical_cash_balance = (
-        quantize_money(balance_record.physical_cash_balance) if balance_record else ZERO
+    totals = compute_cash_totals(
+        total_cash_expense=raw_expense_total,
+        physical_cash_balance=balance_record.physical_cash_balance if balance_record else ZERO,
     )
-    total_cash = quantize_money(total_cash_expense + physical_cash_balance)
 
     items = [
         {
@@ -274,17 +285,17 @@ def calculate_daily_cash_summary(target_date: date_cls) -> dict:
             "created_by": exp.created_by.username if exp.created_by else "",
             "created_at": exp.created_at,
         }
-        for exp in expenses_qs
+        for exp in expenses
     ]
 
     return {
         "date": target_date,
         "expenses": items,
         "expense_count": len(items),
-        "total_cash_expense": total_cash_expense,
-        "physical_cash_balance": physical_cash_balance,
+        "total_cash_expense": totals["total_cash_expense"],
+        "physical_cash_balance": totals["physical_cash_balance"],
         "is_cash_balance_entered": is_cash_balance_entered,
         "cash_balance_id": balance_record.id if balance_record else None,
         "cash_balance_note": balance_record.note if balance_record else "",
-        "total_cash": total_cash,
+        "total_cash": totals["total_cash"],
     }

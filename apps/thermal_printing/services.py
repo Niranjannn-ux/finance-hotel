@@ -24,7 +24,7 @@ def get_active_printer_config() -> PrinterConfiguration:
         return config
     return PrinterConfiguration.objects.create(
         name="Default 58mm Thermal Printer",
-        hotel_name=getattr(settings, "HOTEL_NAME", "Grand Heritage Hotel"),
+        hotel_name=getattr(settings, "HOTEL_NAME", "Janatha Hotel"),
         hotel_address=getattr(settings, "HOTEL_ADDRESS", ""),
         hotel_phone=getattr(settings, "HOTEL_PHONE", ""),
         connection_type=PrinterConnectionType.PREVIEW,

@@ -426,6 +426,34 @@ def get_previous_online_closing_balance(target_date: date_cls) -> dict:
     }
 
 
+def compute_online_totals(
+    *,
+    total_online_expense: Decimal,
+    total_online_income: Decimal,
+    online_opening_balance: Decimal,
+) -> dict:
+    """
+    Single source of truth for Online Payments arithmetic:
+      Total Online Payment Income = Total Online Expense + Total Online Income (gross volume)
+      Online Net Movement         = Total Online Income - Total Online Expense
+      Online Closing Balance      = Online Opening Balance + Online Net Movement
+    """
+    exp = quantize_money(total_online_expense)
+    inc = quantize_money(total_online_income)
+    opening = quantize_money(online_opening_balance)
+    gross_volume = quantize_money(exp + inc)
+    net_movement = quantize_money(inc - exp)
+    closing = quantize_money(opening + net_movement)
+    return {
+        "total_online_expense": exp,
+        "total_online_income": inc,
+        "total_online_payment_income": gross_volume,
+        "online_net_movement": net_movement,
+        "online_opening_balance": opening,
+        "online_closing_balance": closing,
+    }
+
+
 def calculate_daily_online_summary(target_date: date_cls) -> dict:
     """
     Single source of truth for daily Online Payments calculations:
@@ -434,43 +462,36 @@ def calculate_daily_online_summary(target_date: date_cls) -> dict:
       Total Online Payment Income = Total Online Expense + Total Online Income
                                     (gross online transaction-volume figure, NOT net balance)
       Online Net Movement         = Total Online Income - Total Online Expense
-      Online Closing Balance      = Opening Online Balance + Online Income - Online Expense
+      Online Closing Balance      = Opening Online Balance + Online Net Movement
     """
-    expenses_qs = (
+    expenses = list(
         OnlineExpense.active_objects.select_related("category", "created_by")
         .filter(date=target_date)
         .order_by("created_at", "id")
     )
-    incomes_qs = (
+    incomes = list(
         OnlineIncome.active_objects.select_related("income_source", "created_by")
         .filter(date=target_date)
         .order_by("created_at", "id")
     )
 
-    total_online_expense = quantize_money(
-        expenses_qs.aggregate(total=Sum("amount"))["total"] or ZERO
-    )
-    total_online_income = quantize_money(
-        incomes_qs.aggregate(total=Sum("amount"))["total"] or ZERO
-    )
+    raw_expense_total = sum((exp.amount for exp in expenses), ZERO)
+    raw_income_total = sum((inc.amount for inc in incomes), ZERO)
 
-    # Gross online transaction-volume metric (requested report label preserved)
-    total_online_payment_income = quantize_money(total_online_expense + total_online_income)
-    online_net_movement = quantize_money(total_online_income - total_online_expense)
-
-    opening_record = DailyOnlineBalance.objects.filter(date=target_date).first()
+    opening_record = DailyOnlineBalance.objects.filter(date=target_date).only(
+        "id", "opening_balance", "note"
+    ).first()
     is_opening_balance_set = opening_record is not None
-    online_opening_balance = (
-        quantize_money(opening_record.opening_balance) if opening_record else ZERO
-    )
     opening_balance_assumption = (
         ""
         if is_opening_balance_set
         else "Opening online balance was not explicitly recorded for this date; assumed 0.00."
     )
 
-    online_closing_balance = quantize_money(
-        online_opening_balance + online_net_movement
+    totals = compute_online_totals(
+        total_online_expense=raw_expense_total,
+        total_online_income=raw_income_total,
+        online_opening_balance=opening_record.opening_balance if opening_record else ZERO,
     )
 
     expense_items = [
@@ -484,7 +505,7 @@ def calculate_daily_online_summary(target_date: date_cls) -> dict:
             "created_by": exp.created_by.username if exp.created_by else "",
             "created_at": exp.created_at,
         }
-        for exp in expenses_qs
+        for exp in expenses
     ]
 
     income_items = [
@@ -498,7 +519,7 @@ def calculate_daily_online_summary(target_date: date_cls) -> dict:
             "created_by": inc.created_by.username if inc.created_by else "",
             "created_at": inc.created_at,
         }
-        for inc in incomes_qs
+        for inc in incomes
     ]
 
     return {
@@ -506,20 +527,20 @@ def calculate_daily_online_summary(target_date: date_cls) -> dict:
         "account_name": "Online Payments",
         "expenses": expense_items,
         "expense_count": len(expense_items),
-        "total_online_expense": total_online_expense,
+        "total_online_expense": totals["total_online_expense"],
         "incomes": income_items,
         "income_count": len(income_items),
-        "total_online_income": total_online_income,
-        "total_online_payment_income": total_online_payment_income,
+        "total_online_income": totals["total_online_income"],
+        "total_online_payment_income": totals["total_online_payment_income"],
         "total_online_payment_income_note": (
             "Gross online transaction volume (Online Expenses + Online Income); "
             "distinct from actual Online Closing Balance."
         ),
-        "online_net_movement": online_net_movement,
-        "online_opening_balance": online_opening_balance,
+        "online_net_movement": totals["online_net_movement"],
+        "online_opening_balance": totals["online_opening_balance"],
         "is_opening_balance_set": is_opening_balance_set,
         "opening_balance_id": opening_record.id if opening_record else None,
         "opening_balance_note": opening_record.note if opening_record else "",
         "opening_balance_assumption": opening_balance_assumption,
-        "online_closing_balance": online_closing_balance,
+        "online_closing_balance": totals["online_closing_balance"],
     }

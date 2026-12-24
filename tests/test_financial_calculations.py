@@ -90,9 +90,9 @@ class TestFinancialCalculations:
           -> Online Closing Balance = 25,000 + 15,000 - 3,500 = 36,500.00
 
           Final Summary:
-          -> Total Business = 20,000.00 + 18,500.00 = 38,500.00
+          -> Total Business = 20,000.00 + 15,000.00 = 35,000.00
           -> Total Expense  = 12,000.00 + 3,500.00  = 15,500.00
-          -> Total Balance  = 8,000.00  + 36,500.00 = 44,500.00
+          -> Total Balance  = 35,000.00 - 15,500.00 = 19,500.00
         """
         day = date(2026, 12, 11)
         create_cash_expense(
@@ -151,9 +151,9 @@ class TestFinancialCalculations:
         assert online["opening_balance_assumption"] == ""
         assert online["online_closing_balance"] == Decimal("36500.00")
 
-        assert summary["total_business"] == Decimal("38500.00")
+        assert summary["total_business"] == Decimal("35000.00")
         assert summary["total_expense"] == Decimal("15500.00")
-        assert summary["total_balance"] == Decimal("44500.00")
+        assert summary["total_balance"] == Decimal("19500.00")
 
     def test_online_opening_balance_zero_assumption_is_explicit(self, staff_user):
         day = date(2026, 12, 12)
@@ -310,14 +310,14 @@ class TestFinancialCalculations:
         assert range_report["days_count"] == 2
         assert range_report["period_totals"]["total_cash_expense"] == Decimal("2500.00")
         assert range_report["period_totals"]["total_online_income"] == Decimal("5000.00")
-        # Latest balances come from day2 (3500 + 15000 = 18500), NOT summed across day1+day2
+        # Latest balances come from day2 (Total Business 8000 - Total Expense 1500 = 6500), NOT summed across day1+day2
         assert range_report["latest_balances"]["as_of_date"] == day2
         assert range_report["latest_balances"]["physical_cash_balance"] == Decimal("3500.00")
         assert range_report["latest_balances"]["online_closing_balance"] == Decimal("15000.00")
-        assert range_report["latest_balances"]["total_balance"] == Decimal("18500.00")
+        assert range_report["latest_balances"]["total_balance"] == Decimal("6500.00")
 
         dashboard = get_dashboard_overview(target_date=day2, history_days=7, year=2026, month=12)
-        assert dashboard["today"]["total_balance"] == Decimal("18500.00")
+        assert dashboard["today"]["total_balance"] == Decimal("6500.00")
         assert dashboard["monthly_summary"]["active_days"] == 2
         assert dashboard["expense_breakdown"][0]["category_name"] == "Chicken"
         assert dashboard["expense_breakdown"][0]["total_amount"] == Decimal("2500.00")

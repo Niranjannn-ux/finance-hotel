@@ -18,6 +18,7 @@ Designed for real daily hotel and hospitality operations across **mobile phones,
 | **API Documentation** | `drf-spectacular` | Auto-generated OpenAPI 3 schema with interactive Swagger UI (`/api/docs/`) and ReDoc (`/api/redoc/`) |
 | **Frontend UI** | Bootstrap 5, HTML5, CSS3, Modular JS | Responsive mobile-first & large-screen interface with bottom quick-nav, slide-out drawer, and Chart.js dashboards |
 | **Thermal Printing** | `python-escpos` & `pyserial` | 58mm (32-char) compact receipt formatting, Preview/Test mode, Network/USB/Serial Bluetooth, and Android RawBT ESC/POS |
+| **Report Exports & Sharing** | ReportLab & Pillow | Vector A4 PDF download, high-resolution PNG report image, and WhatsApp text/file sharing |
 | **Production Serving** | Gunicorn & WhiteNoise | Multi-worker WSGI server and compressed static asset delivery |
 | **Testing & CI** | `pytest`, `pytest-django`, GitHub Actions | Automated PostgreSQL test suite verifying financial math, permissions, audit logs, APIs, and 58mm formatting |
 
@@ -26,9 +27,9 @@ Designed for real daily hotel and hospitality operations across **mobile phones,
 ## Core Business Capabilities
 
 - **Role-Based Access & Audit Trail (`apps/accounts`, `apps/audit_logs`)**: Separate `ADMIN` and `STAFF` roles, soft-cancellation instead of hard deletion, `transaction.atomic()` writes, `client_request_id` idempotency keys, and full before/after JSON snapshots.
-- **Cash Management (`apps/cash_management`)**: Daily cash expense recording with reusable categories (pick existing or create inline) and manually entered physical cash balance remaining.
-- **Online Payments (`apps/online_payments`)**: Official **Online Payments** tracking for online expenses, online income (reusable income sources), gross transaction volume, net movement, and explicit opening/closing balance continuity.
-- **Daily & Historical Financial Reports (`apps/daily_reports`)**: Single-source-of-truth daily consolidation, date-range history, finalized daily snapshots with live-DB staleness detection, and exact database reconciliation.
+- **Cash Management (`apps/cash_management`)**: Daily cash expense recording with reusable categories (pick existing or create inline), inline edit modal (name, amount, note) with audit history, and manually entered physical cash balance remaining.
+- **Online Payments (`apps/online_payments`)**: Official **Online Payments** tracking for online expenses, online income (reusable income sources), inline edit & soft-cancellation, gross transaction volume, net movement, and explicit opening/closing balance continuity.
+- **Daily & Historical Financial Reports (`apps/daily_reports`)**: Single-source-of-truth daily consolidation, bulk-query date-range history (zero N+1 queries), finalized daily snapshots with live-DB staleness detection, and one-click **PDF**, **PNG Image**, and **WhatsApp** export/sharing.
 - **Live Analytics Dashboard (`apps/dashboard`)**: Today's KPIs, 14-day business vs. expense chart, monthly summary, and category breakdowns powered by REST APIs.
 - **58mm Thermal Receipt Printing (`apps/thermal_printing`)**: Live 58mm paper preview, test-print mode without hardware, configurable Network/USB/Serial Bluetooth/File drivers, and one-tap Android RawBT printing.
 
@@ -44,9 +45,9 @@ All calculations run exclusively in backend Python `Decimal` services (`ROUND_HA
 | **Online Payments** | `Total Online Payment Income = Total Online Expense + Total Online Income` *(gross transaction volume)* |
 | **Online Payments** | `Online Net Movement = Total Online Income - Total Online Expense` |
 | **Online Payments** | `Online Closing Balance = Online Opening Balance + Online Net Movement` |
-| **Final Summary** | `Total Business = Total Cash + Total Online Payment Income` |
+| **Final Summary** | `Total Business = Total Cash + Total Online Income` |
 | **Final Summary** | `Total Expense = Total Cash Expense + Total Online Expense` |
-| **Final Summary** | `Total Balance = Physical Cash Balance + Online Closing Balance` |
+| **Final Summary** | `Total Balance = Total Business - Total Expense` |
 
 > **Important**: Gross online transaction volume (`Total Online Payment Income`) is always kept distinct from actual available balances (`Physical Cash Balance`, `Online Closing Balance`, and `Total Balance`). Date-range reports sum flow metrics across days and report point-in-time closing balances from the latest active date.
 

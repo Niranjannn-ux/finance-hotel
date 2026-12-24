@@ -125,9 +125,9 @@ class TestDailyFinancialReportReview:
         # 2. Total Online Payment Income = 6000.00 + 22000.00 = 28000.00
         # 3. Online Net Movement = 22000.00 - 6000.00 = 16000.00
         # 4. Online Closing Balance = 15000.00 + 16000.00 = 31000.00
-        # 5. Total Business = 19500.25 + 28000.00 = 47500.25
+        # 5. Total Business = 19500.25 + 22000.00 = 41500.25
         # 6. Total Expense = 10000.00 + 6000.00 = 16000.00
-        # 7. Total Balance = 9500.25 + 31000.00 = 40500.25
+        # 7. Total Balance = 41500.25 - 16000.00 = 25500.25
         cash = data["cash_section"]
         online = data["online_payments_section"]
         summary = data["final_summary"]
@@ -143,9 +143,9 @@ class TestDailyFinancialReportReview:
         assert Decimal(online["online_opening_balance"]) == Decimal("15000.00")
         assert Decimal(online["online_closing_balance"]) == Decimal("31000.00")
 
-        assert Decimal(summary["total_business"]) == Decimal("47500.25")
+        assert Decimal(summary["total_business"]) == Decimal("41500.25")
         assert Decimal(summary["total_expense"]) == Decimal("16000.00")
-        assert Decimal(summary["total_balance"]) == Decimal("40500.25")
+        assert Decimal(summary["total_balance"]) == Decimal("25500.25")
 
         # Verify gross volume vs actual available balance distinction is preserved
         assert Decimal(online["total_online_payment_income"]) != Decimal(online["online_closing_balance"])
@@ -247,11 +247,31 @@ class TestDailyFinancialReportReview:
         # Verify PATCH with category=None + category_name works cleanly
         patch_resp = staff_client.patch(
             f"/api/v1/cash/expenses/{ce.id}/",
-            {"category": None, "category_name": "Poultry"},
+            {"category": None, "category_name": "Poultry", "amount": "1350.00"},
             format="json",
         )
         assert patch_resp.status_code == 200
         assert patch_resp.data["category_display"] == "Poultry"
+        assert Decimal(patch_resp.data["amount"]) == Decimal("1350.00")
+
+        # Verify PATCH editing name & price on Online Expense and Online Income
+        patch_oe = staff_client.patch(
+            f"/api/v1/online-payments/expenses/{oe.id}/",
+            {"category": None, "category_name": "Water Bill", "amount": "950.00"},
+            format="json",
+        )
+        assert patch_oe.status_code == 200
+        assert patch_oe.data["category_display"] == "Water Bill"
+        assert Decimal(patch_oe.data["amount"]) == Decimal("950.00")
+
+        patch_oi = staff_client.patch(
+            f"/api/v1/online-payments/income/{oi.id}/",
+            {"income_source": None, "income_source_name": "Card Payments", "amount": "3400.00"},
+            format="json",
+        )
+        assert patch_oi.status_code == 200
+        assert patch_oi.data["income_source_display"] == "Card Payments"
+        assert Decimal(patch_oi.data["amount"]) == Decimal("3400.00")
 
         # Cancellations
         cancel_cash_expense(expense=ce, reason="Duplicate receipt", user=staff_user)
@@ -274,3 +294,52 @@ class TestDailyFinancialReportReview:
             assert log is not None
             assert log.previous_data["is_cancelled"] is False
             assert log.new_data["is_cancelled"] is True
+
+    def test_date_range_report_uses_bulk_queries_without_n_plus_1(self, staff_user, django_assert_max_num_queries):
+        # Seed 5 active days
+        for offset in range(5):
+            d = date(2026, 11, 1 + offset)
+            create_cash_expense(expense_date=d, category_name="Chicken", amount=Decimal("500.00"), user=staff_user)
+            create_daily_cash_balance(balance_date=d, physical_cash_balance=Decimal("1000.00"), user=staff_user)
+            create_online_income(income_date=d, income_source_name="Customer UPI Payments", amount=Decimal("2000.00"), user=staff_user)
+
+        # Even over a 30-day range with include_empty_days=True, query count stays constant (6 bulk queries)
+        with django_assert_max_num_queries(8):
+            report = generate_date_range_report(date(2026, 11, 1), date(2026, 11, 30), include_empty_days=True)
+
+        assert report["days_count"] == 30
+        assert report["period_totals"]["total_cash_expense"] == Decimal("2500.00")
+        assert report["period_totals"]["total_online_income"] == Decimal("10000.00")
+
+    def test_daily_report_pdf_png_and_whatsapp_exports(self, staff_user, staff_client):
+        from io import BytesIO
+        from PIL import Image
+
+        day = date(2026, 12, 24)
+        create_cash_expense(expense_date=day, category_name="Chicken", amount=Decimal("5000.00"), user=staff_user)
+        create_daily_cash_balance(balance_date=day, physical_cash_balance=Decimal("3000.00"), user=staff_user)
+        create_online_expense(expense_date=day, category_name="Electricity Bill", amount=Decimal("1000.00"), user=staff_user)
+        create_online_income(income_date=day, income_source_name="Customer UPI Payments", amount=Decimal("7000.00"), user=staff_user)
+
+        # Total Cash = 8000, Total Business = 8000 + 7000 = 15000, Total Expense = 6000, Total Balance = 9000
+        pdf_resp = staff_client.get(f"/api/v1/daily-reports/export/pdf/?date={day.isoformat()}")
+        assert pdf_resp.status_code == 200
+        assert pdf_resp["Content-Type"] == "application/pdf"
+        assert pdf_resp.content.startswith(b"%PDF")
+        assert len(pdf_resp.content) > 1000
+
+        png_resp = staff_client.get(f"/api/v1/daily-reports/export/image/?date={day.isoformat()}")
+        assert png_resp.status_code == 200
+        assert png_resp["Content-Type"] == "image/png"
+        assert png_resp.content.startswith(b"\x89PNG")
+        img = Image.open(BytesIO(png_resp.content))
+        assert img.width == 920
+        assert img.height > 400
+
+        wa_resp = staff_client.get(f"/api/v1/daily-reports/export/whatsapp-text/?date={day.isoformat()}")
+        assert wa_resp.status_code == 200
+        text = wa_resp.data["text"]
+        assert "Chicken" in text
+        assert "15,000.00" in text
+        assert "6,000.00" in text
+        assert "9,000.00" in text

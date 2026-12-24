@@ -174,9 +174,9 @@ class TestEndToEndFinancialAPIs:
         assert Decimal(rep.data["online_payments_section"]["total_online_payment_income"]) == Decimal("16500.00")
         assert Decimal(rep.data["online_payments_section"]["online_closing_balance"]) == Decimal("21500.00")
 
-        assert Decimal(rep.data["final_summary"]["total_business"]) == Decimal("36500.00")
+        assert Decimal(rep.data["final_summary"]["total_business"]) == Decimal("34000.00")
         assert Decimal(rep.data["final_summary"]["total_expense"]) == Decimal("14500.00")
-        assert Decimal(rep.data["final_summary"]["total_balance"]) == Decimal("29500.00")
+        assert Decimal(rep.data["final_summary"]["total_balance"]) == Decimal("19500.00")
 
         # 5. Verify Date Range filtering API
         range_resp = staff_client.get(
@@ -184,13 +184,13 @@ class TestEndToEndFinancialAPIs:
         )
         assert range_resp.status_code == 200
         assert range_resp.data["days_count"] == 1
-        assert Decimal(range_resp.data["period_totals"]["total_business"]) == Decimal("36500.00")
+        assert Decimal(range_resp.data["period_totals"]["total_business"]) == Decimal("34000.00")
 
         # 6. Verify Dashboard API
         dash = staff_client.get(f"/api/v1/dashboard/overview/?date={target_day}")
         assert dash.status_code == 200
-        assert Decimal(dash.data["today"]["total_business"]) == Decimal("36500.00")
-        assert Decimal(dash.data["today"]["total_balance"]) == Decimal("29500.00")
+        assert Decimal(dash.data["today"]["total_business"]) == Decimal("34000.00")
+        assert Decimal(dash.data["today"]["total_balance"]) == Decimal("19500.00")
 
         # 7. Verify 58mm Thermal Receipt Preview & Test Print
         preview = staff_client.get(f"/api/v1/printing/preview/?date={target_day}")
@@ -203,8 +203,8 @@ class TestEndToEndFinancialAPIs:
         assert "DAILY FINANCIAL REPORT" in joined
         assert "ONLINE PAYMENTS" in joined
         assert "TOTAL BUSINESS" in joined
-        assert "36,500.00" in joined
-        assert "29,500.00" in joined
+        assert "34,000.00" in joined
+        assert "19,500.00" in joined
         raw_bytes = base64.b64decode(preview.data["escpos_base64"])
         assert len(raw_bytes) > 50
 

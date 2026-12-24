@@ -68,7 +68,7 @@ class PrinterConfiguration(AuditTrackedModel):
 
     def save(self, *args, **kwargs):
         if not self.hotel_name:
-            self.hotel_name = getattr(settings, "HOTEL_NAME", "Grand Heritage Hotel")
+            self.hotel_name = getattr(settings, "HOTEL_NAME", "Janatha Hotel")
         if not self.hotel_address:
             self.hotel_address = getattr(settings, "HOTEL_ADDRESS", "")
         if not self.hotel_phone:

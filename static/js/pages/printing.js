@@ -131,6 +131,50 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  document.getElementById("pr-wa-btn").addEventListener("click", async () => {
+    const selectedDate = dateInput.value || HotelAPI.todayISO();
+    try {
+      const data = await HotelAPI.get(
+        `/api/v1/daily-reports/export/whatsapp-text/?date=${encodeURIComponent(selectedDate)}`
+      );
+      window.open(`https://wa.me/?text=${encodeURIComponent(data.text)}`, "_blank", "noopener");
+    } catch (err) {
+      HotelAPI.showToast(err.message, "danger");
+    }
+  });
+
+  document.getElementById("pr-save-pdf-btn").addEventListener("click", async () => {
+    const selectedDate = dateInput.value || HotelAPI.todayISO();
+    try {
+      const blob = await HotelAPI.fetchBlob(
+        `/api/v1/daily-reports/export/pdf/?date=${encodeURIComponent(selectedDate)}`
+      );
+      HotelAPI.saveBlobAsFile(blob, `Janatha_Hotel_Daily_Report_${selectedDate}.pdf`);
+      HotelAPI.showToast("PDF report downloaded.");
+    } catch (err) {
+      HotelAPI.showToast(err.message, "danger");
+    }
+  });
+
+  document.getElementById("pr-save-img-btn").addEventListener("click", async () => {
+    const selectedDate = dateInput.value || HotelAPI.todayISO();
+    try {
+      const blob = await HotelAPI.fetchBlob(
+        `/api/v1/daily-reports/export/image/?date=${encodeURIComponent(selectedDate)}`
+      );
+      const outcome = await HotelAPI.shareFileOrDownload({
+        blob,
+        filename: `Janatha_Hotel_Daily_Report_${selectedDate}.png`,
+        mimeType: "image/png",
+        title: `Janatha Hotel Daily Report (${selectedDate})`,
+        text: `Janatha Hotel Daily Financial Report for ${selectedDate}`,
+      });
+      if (outcome === "downloaded") HotelAPI.showToast("PNG report image downloaded.");
+    } catch (err) {
+      HotelAPI.showToast(err.message, "danger");
+    }
+  });
+
   dateInput.addEventListener("change", loadPreview);
   await Promise.all([loadConfig(), loadPreview(), loadJobs()]);
 });

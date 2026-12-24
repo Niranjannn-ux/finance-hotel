@@ -34,8 +34,8 @@ All calculations use Python `Decimal` quantized to `0.01` (`ROUND_HALF_UP`).
 - **Online Closing Balance** = `Online Opening Balance + Total Online Income - Total Online Expense`
 
 ### Final Financial Summary
-- **Total Business** = `Total Cash + Total Online Payment Income`
+- **Total Business** = `Total Cash + Total Online Income`
 - **Total Expense** = `Total Cash Expense + Total Online Expense`
-- **Total Balance** = `Physical Cash Balance + Online Closing Balance`
+- **Total Balance** = `Total Business - Total Expense`
 
 For multi-day date ranges, flow figures (`Total Business`, `Total Expense`, `Online Income`, etc.) are summed across days while point-in-time balances (`Physical Cash Balance`, `Online Closing Balance`, `Total Balance`) are reported as of the latest active day in the range.
