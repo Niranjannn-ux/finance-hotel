@@ -11,7 +11,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image as RLImage, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from apps.thermal_printing.receipt_formatter import format_indian_amount
 from apps.thermal_printing.services import get_active_printer_config
 
@@ -164,7 +164,8 @@ def render_daily_report_pdf(report: dict) -> bytes:
 
     story = []
 
-    # Header banner table
+    # Header banner table (with official Janatha Hotel logo if present)
+    logo_icon_path = Path(settings.BASE_DIR) / "static" / "img" / "janatha-hotel-icon.png"
     header_lines = [Paragraph(hotel_name.upper(), title_style)]
     meta_parts = [p for p in [hotel_address, f"Ph: {hotel_phone}" if hotel_phone else ""] if p]
     if meta_parts:
@@ -173,16 +174,21 @@ def render_daily_report_pdf(report: dict) -> bytes:
         Paragraph(f"<b>DAILY FINANCIAL REPORT</b> &nbsp;•&nbsp; Date: {date_label}", sub_style)
     )
 
-    banner = Table([[header_lines]], colWidths=[178 * mm])
+    if logo_icon_path.exists():
+        rl_logo = RLImage(str(logo_icon_path), width=18 * mm, height=18 * mm)
+        banner = Table([[rl_logo, header_lines, ""]], colWidths=[24 * mm, 130 * mm, 24 * mm])
+    else:
+        banner = Table([[header_lines]], colWidths=[178 * mm])
     banner.setStyle(
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, -1), navy),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                 ("LINEBELOW", (0, 0), (-1, -1), 3, gold),
-                ("TOPPADDING", (0, 0), (-1, -1), 10),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
-                ("LEFTPADDING", (0, 0), (-1, -1), 10),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+                ("TOPPADDING", (0, 0), (-1, -1), 8),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
             ]
         )
     )
@@ -410,9 +416,17 @@ def render_daily_report_png(report: dict) -> bytes:
         tw = bbox[2] - bbox[0]
         draw.text(((width - tw) // 2, y), text, font=font, fill=fill)
 
-    # Top Navy Banner
+    # Top Navy Banner with official Janatha Hotel circular emblem
     draw.rectangle([(0, 0), (width, 142)], fill=navy)
     draw.rectangle([(0, 142), (width, 148)], fill=gold)
+    logo_icon_path = Path(settings.BASE_DIR) / "static" / "img" / "janatha-hotel-icon.png"
+    if logo_icon_path.exists():
+        try:
+            logo_im = Image.open(logo_icon_path).convert("RGBA")
+            logo_im.thumbnail((96, 96), Image.Resampling.LANCZOS)
+            img.paste(logo_im, (pad, 22), logo_im)
+        except OSError:
+            pass
     _draw_center(24, hotel_name.upper(), f_title, white)
     meta_parts = [p for p in [hotel_address, f"Ph: {hotel_phone}" if hotel_phone else ""] if p]
     if meta_parts:

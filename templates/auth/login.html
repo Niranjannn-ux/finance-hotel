@@ -4,21 +4,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <link rel="icon" type="image/svg+xml" href="{% static 'img/janatha-hotel-logo.svg' %}" />
+  <link rel="icon" type="image/png" href="{% static 'img/janatha-hotel-icon.png' %}" />
   <title>Sign In | {{ hotel_name }} Finance</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
-  <link href="{% static 'css/app.css' %}?v=2" rel="stylesheet" />
+  <link href="{% static 'css/app.css' %}?v=3" rel="stylesheet" />
 </head>
 <body>
   <div id="hf-toast-container"></div>
 
   <div class="hf-login-wrap">
     <div class="hf-login-card">
-      <div class="text-center mb-4">
-        <img src="{% static 'img/janatha-hotel-logo.svg' %}" alt="{{ hotel_name }} Logo" width="76" height="76" class="hf-login-logo mb-3" />
-        <h4 class="fw-bold mb-1">{{ hotel_name }}</h4>
-        <p class="text-muted small mb-0">Hotel Financial Management System</p>
+      <div class="hf-login-brand text-center mb-4">
+        <img src="{% static 'img/janatha-hotel-logo.png' %}" alt="{{ hotel_name }} Logo" class="hf-login-logo-full" />
+        <p class="small mb-0 mt-2 text-light opacity-75">Hotel Financial Management System</p>
       </div>
 
       <div id="login-error" class="alert alert-danger d-none small" role="alert"></div>
