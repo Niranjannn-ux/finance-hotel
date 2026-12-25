@@ -1,0 +1,323 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f2138" />
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/platform-logo.svg' %}" />
+  <title>{{ platform_name }} — Multi-Business Hospitality Financial Management</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="{% static 'css/landing.css' %}?v=2" rel="stylesheet" />
+</head>
+<body>
+  <!-- Sticky Top Navigation -->
+  <nav class="navbar navbar-expand-lg navbar-dark jh-navbar sticky-top">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="{% url 'page-landing' %}">
+        <img src="{% static 'img/platform-logo.svg' %}" alt="{{ platform_name }} Logo" width="36" height="36" />
+        <span>{{ platform_name }}</span>
+      </a>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#jhNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="jhNav">
+        <ul class="navbar-nav mx-auto mb-2 mb-lg-0">
+          <li class="nav-item"><a class="nav-link" href="#about">About</a></li>
+          <li class="nav-item"><a class="nav-link" href="#vision">Our Vision</a></li>
+          <li class="nav-item"><a class="nav-link" href="#features">Capabilities</a></li>
+          <li class="nav-item"><a class="nav-link" href="#workflow">Get Started</a></li>
+        </ul>
+        <div id="nav-auth-guest" class="d-flex flex-wrap gap-2">
+          <a href="{% url 'page-login' %}" class="btn btn-outline-light btn-sm px-3">Sign In</a>
+          <a href="{% url 'page-signup' %}" class="btn jh-btn-gold btn-sm px-3">Sign Up</a>
+        </div>
+        <div id="nav-auth-user" class="d-none d-flex align-items-center gap-2">
+          <a href="{% url 'page-dashboard' %}" class="btn jh-btn-gold btn-sm px-3">
+            <i class="bi bi-speedometer2 me-1"></i>Open Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <header class="jh-hero">
+    <div class="container">
+      <div class="row align-items-center g-5">
+        <div class="col-lg-7">
+          <div class="jh-hero-badge mb-3">
+            <i class="bi bi-layers"></i>
+            <span>One Platform • Multiple Hotels, Restaurants &amp; Shops</span>
+          </div>
+          <h1 class="jh-hero-title mb-3">
+            Clarity in Every Rupee.<br />
+            <span>Peace of Mind</span> Every Night.
+          </h1>
+          <p class="jh-hero-sub mb-4">
+            A multi-business financial operating system built for hotels, restaurants, cafes, and shops. Each business
+            gets its own isolated workspace, brand identity, staff roles, daily cash &amp; Online Payments ledger, 58mm
+            thermal receipts, and instant WhatsApp PDF/PNG reports.
+          </p>
+          <div class="d-flex flex-wrap gap-2 gap-sm-3">
+            <a id="hero-primary-cta" href="{% url 'page-login' %}" class="btn jh-btn-gold btn-lg px-4">
+              <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+            </a>
+            <a id="hero-signup-cta" href="{% url 'page-signup' %}" class="btn btn-outline-light btn-lg px-4">
+              <i class="bi bi-building-add me-2"></i>Register Your Business
+            </a>
+            <a href="#about" class="btn btn-link text-light text-decoration-none btn-lg px-2">
+              About &amp; Vision <i class="bi bi-arrow-down-short"></i>
+            </a>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="jh-preview-panel">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="small fw-semibold text-uppercase text-warning">Isolated Multi-Business Suite</span>
+              <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50">Private Per Business</span>
+            </div>
+            <div class="d-grid gap-2">
+              <div class="jh-preview-item">
+                <span class="jh-preview-icon bg-primary bg-opacity-25 text-info"><i class="bi bi-cash-stack"></i></span>
+                <div>
+                  <div class="fw-semibold small text-white">Cash Counter Management</div>
+                  <div class="small text-secondary">Reusable expenses + honest physical cash balance count</div>
+                </div>
+              </div>
+              <div class="jh-preview-item">
+                <span class="jh-preview-icon bg-success bg-opacity-25 text-success"><i class="bi bi-credit-card-2-front"></i></span>
+                <div>
+                  <div class="fw-semibold small text-white">Online Payments Ledger</div>
+                  <div class="small text-secondary">Separate UPI income, online outflows &amp; closing balance</div>
+                </div>
+              </div>
+              <div class="jh-preview-item">
+                <span class="jh-preview-icon bg-warning bg-opacity-25 text-warning"><i class="bi bi-printer"></i></span>
+                <div>
+                  <div class="fw-semibold small text-white">58mm Thermal Receipt Printing</div>
+                  <div class="small text-secondary">Branded ESC/POS &amp; Bluetooth counter slips per business</div>
+                </div>
+              </div>
+              <div class="jh-preview-item">
+                <span class="jh-preview-icon bg-info bg-opacity-25 text-info"><i class="bi bi-whatsapp"></i></span>
+                <div>
+                  <div class="fw-semibold small text-white">WhatsApp, PDF &amp; PNG Exports</div>
+                  <div class="small text-secondary">Share daily closing statements straight to business owners</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- About Section -->
+  <section id="about" class="jh-section bg-white">
+    <div class="container">
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-6">
+          <div class="jh-eyebrow">About {{ platform_name }}</div>
+          <h2 class="jh-section-title mb-3">Designed Around How Real Hospitality Businesses Close Their Day</h2>
+          <p class="text-muted mb-3">
+            Running a busy hotel, restaurant, bakery, or shop means dozens of daily purchases alongside continuous
+            customer cash and UPI settlements. Traditional accounting tools are either overly complex or disconnected
+            from fast counter operations.
+          </p>
+          <p class="text-muted mb-4">
+            <strong>{{ platform_name }}</strong> brings institutional-grade discipline to everyday counter closing in a
+            single multi-tenant platform: each business manages its own brand name, custom logo, team accounts, exact
+            Python <code>Decimal</code> calculations, PostgreSQL-isolated records, and immutable audit logs.
+          </p>
+          <div class="row g-3">
+            <div class="col-6">
+              <div class="p-3 bg-light rounded-3 border">
+                <div class="fw-bold fs-5 text-primary">100% Isolated</div>
+                <div class="small text-muted">Each business sees only its own data &amp; logo</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 bg-light rounded-3 border">
+                <div class="fw-bold fs-5 text-success">Decimal Accuracy</div>
+                <div class="small text-muted">Zero floating-point rounding errors</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="jh-quote-box mb-3">
+            <i class="bi bi-quote fs-2 text-warning d-block mb-2"></i>
+            <p class="fs-5 fw-medium mb-3">
+              "Great hospitality begins behind the scenes. When every rupee spent and received is transparent, owners
+              and teams focus on serving guests—not reconciling messy notebooks at midnight."
+            </p>
+            <div class="d-flex align-items-center gap-2 small text-warning fw-semibold">
+              <img src="{% static 'img/platform-logo.svg' %}" alt="{{ platform_name }}" width="26" height="26" />
+              <span>{{ platform_name }} • Built for Multi-Business Financial Clarity</span>
+            </div>
+          </div>
+          <div class="jh-story-card">
+            <h6 class="fw-bold mb-2"><i class="bi bi-check2-circle text-success me-2"></i>One Software, Unlimited Businesses</h6>
+            <p class="small text-muted mb-0">
+              Sign up your business in 30 seconds to get a private workspace with your own branding, logo, staff logins,
+              and financial history—accessible seamlessly on mobile phones and desktop screens.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Our Vision Section -->
+  <section id="vision" class="jh-section">
+    <div class="container">
+      <div class="text-center mx-auto mb-5" style="max-width: 680px;">
+        <div class="jh-eyebrow">Our Vision &amp; Principles</div>
+        <h2 class="jh-section-title mb-2">Four Pillars Driving Every Business Forward</h2>
+        <p class="text-muted mb-0">
+          Simple enough for fast counter shifts. Disciplined enough for accurate long-term business growth.
+        </p>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-md-6 col-xl-3">
+          <div class="jh-vision-card">
+            <span class="jh-icon-box bg-primary bg-opacity-10 text-primary"><i class="bi bi-calculator"></i></span>
+            <h5 class="fw-bold fs-6 mb-2">Honest, Exact Math</h5>
+            <p class="small text-muted mb-0">
+              Physical cash balances are counted manually—never guessed—and every figure flows from one verified
+              backend <code>Decimal</code> calculation service.
+            </p>
+          </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+          <div class="jh-vision-card">
+            <span class="jh-icon-box bg-success bg-opacity-10 text-success"><i class="bi bi-buildings"></i></span>
+            <h5 class="fw-bold fs-6 mb-2">True Business Isolation</h5>
+            <p class="small text-muted mb-0">
+              Every hotel or shop has its own private users, categories, receipts, custom logo, and financial ledger—
+              completely separated from every other business.
+            </p>
+          </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+          <div class="jh-vision-card">
+            <span class="jh-icon-box bg-warning bg-opacity-10 text-warning"><i class="bi bi-shield-lock"></i></span>
+            <h5 class="fw-bold fs-6 mb-2">Accountability by Default</h5>
+            <p class="small text-muted mb-0">
+              Transactions are never silently deleted. Controlled soft-cancellation and immutable before/after audit
+              trails protect every financial entry.
+            </p>
+          </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+          <div class="jh-vision-card">
+            <span class="jh-icon-box bg-info bg-opacity-10 text-info"><i class="bi bi-send-check"></i></span>
+            <h5 class="fw-bold fs-6 mb-2">Instant Owner Visibility</h5>
+            <p class="small text-muted mb-0">
+              From 58mm thermal counter slips to branded A4 PDFs and WhatsApp PNG summaries, owners stay informed from
+              anywhere in one tap.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Capabilities Section -->
+  <section id="features" class="jh-section bg-white">
+    <div class="container">
+      <div class="text-center mx-auto mb-5" style="max-width: 680px;">
+        <div class="jh-eyebrow">Platform Capabilities</div>
+        <h2 class="jh-section-title mb-2">Everything Your Business Finance Team Needs</h2>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-md-6 col-lg-4">
+          <div class="jh-vision-card">
+            <h6 class="fw-bold mb-2"><i class="bi bi-cash-coin text-primary me-2"></i>Cash Management</h6>
+            <p class="small text-muted mb-0">Track daily cash purchases, reuse or add categories on the fly, edit entries anytime, and record verified physical counter cash.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="jh-vision-card">
+            <h6 class="fw-bold mb-2"><i class="bi bi-phone text-success me-2"></i>Online Payments</h6>
+            <p class="small text-muted mb-0">Monitor customer UPI receipts, online supplier/utility expenses, net daily movement, and opening &amp; closing balances.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="jh-vision-card">
+            <h6 class="fw-bold mb-2"><i class="bi bi-file-earmark-bar-graph text-primary me-2"></i>Daily &amp; Range Reports</h6>
+            <p class="small text-muted mb-0">Unified daily closing statement showing Total Business, Total Expense, and Total Balance with finalized snapshots and historical date ranges.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="jh-vision-card">
+            <h6 class="fw-bold mb-2"><i class="bi bi-graph-up-arrow text-warning me-2"></i>Live Analytics Dashboard</h6>
+            <p class="small text-muted mb-0">Instant KPI cards, 14-day business vs. expense bar charts, monthly averages, and category breakdowns scoped per business.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="jh-vision-card">
+            <h6 class="fw-bold mb-2"><i class="bi bi-printer text-dark me-2"></i>58mm Thermal Printing</h6>
+            <p class="small text-muted mb-0">Compact 32-character ESC/POS receipts carrying your business name across Preview, Network TCP/IP, USB, Bluetooth Serial, and Android RawBT.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="jh-vision-card">
+            <h6 class="fw-bold mb-2"><i class="bi bi-whatsapp text-success me-2"></i>WhatsApp, PDF &amp; PNG</h6>
+            <p class="small text-muted mb-0">Export branded daily reports with your own business logo as A4 PDFs, WhatsApp-ready PNG images, or formatted WhatsApp text.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Final CTA -->
+  <section id="workflow" class="jh-section">
+    <div class="container">
+      <div class="jh-cta-banner text-center">
+        <img src="{% static 'img/platform-logo.svg' %}" alt="{{ platform_name }}" width="60" height="60" class="mb-3" />
+        <h2 class="fw-bold mb-2">Ready to Start Your Business Workspace?</h2>
+        <p class="text-light opacity-75 mx-auto mb-4" style="max-width: 580px;">
+          Sign in to your allocated business workspace, or register a brand-new hotel, restaurant, or shop account in
+          seconds with complete data isolation.
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-3">
+          <a id="cta-signin-btn" href="{% url 'page-login' %}" class="btn jh-btn-gold btn-lg px-4">
+            <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+          </a>
+          <a id="cta-signup-btn" href="{% url 'page-signup' %}" class="btn btn-outline-light btn-lg px-4">
+            <i class="bi bi-building-add me-2"></i>Register Business (Sign Up)
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="jh-footer">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-3 small">
+      <div class="d-flex align-items-center gap-2 text-white">
+        <img src="{% static 'img/platform-logo.svg' %}" alt="{{ platform_name }}" width="26" height="26" />
+        <strong>{{ platform_name }}</strong>
+        <span class="text-secondary">• Multi-Business Financial Management</span>
+      </div>
+      <div class="d-flex gap-3">
+        <a href="#about" class="text-secondary text-decoration-none">About</a>
+        <a href="#vision" class="text-secondary text-decoration-none">Vision</a>
+        <a href="{% url 'page-login' %}" class="text-secondary text-decoration-none">Sign In</a>
+        <a href="{% url 'page-signup' %}" class="text-secondary text-decoration-none">Sign Up</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{% static 'js/api.js' %}?v=3"></script>
+  <script src="{% static 'js/pages/landing.js' %}?v=1"></script>
+</body>
+</html>

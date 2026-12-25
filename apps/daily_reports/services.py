@@ -1,5 +1,5 @@
 """
-Consolidated daily and date-range financial report services.
+Consolidated daily and date-range financial report services (tenant-scoped).
 Delegates cash and online calculations to their dedicated service modules
 so financial logic is never duplicated.
 """
@@ -16,6 +16,10 @@ from apps.core.validators import ZERO, quantize_money
 from apps.online_payments.models import DailyOnlineBalance, OnlineExpense, OnlineIncome
 from apps.online_payments.services import calculate_daily_online_summary, compute_online_totals
 from .models import DailyReportSnapshot
+
+
+def _resolve_business(business, user):
+    return business if business is not None else getattr(user, "business", None)
 
 
 def compute_final_summary(*, cash_totals: dict, online_totals: dict) -> dict:
@@ -39,30 +43,22 @@ def compute_final_summary(*, cash_totals: dict, online_totals: dict) -> dict:
     }
 
 
-def generate_daily_report(target_date: date_cls) -> dict:
+def generate_daily_report(target_date: date_cls, *, business=None) -> dict:
     """
-    Combine Cash Management and Online Payments summaries into the canonical Daily Financial Report.
-
-    Definitions:
-      Total Cash                  = Total Cash Expense + Physical Cash Balance
-      Total Online Payment Income = Total Online Expense + Total Online Income  (gross volume)
-      Online Net Movement         = Total Online Income - Total Online Expense
-      Online Closing Balance      = Online Opening Balance + Online Net Movement
-
-      Total Business              = Total Cash + Total Online Income
-      Total Expense               = Total Cash Expense + Total Online Expense
-      Total Balance               = Total Business - Total Expense
+    Combine Cash Management and Online Payments summaries into the canonical Daily Financial Report
+    scoped to `business`.
     """
-    cash = calculate_daily_cash_summary(target_date)
-    online = calculate_daily_online_summary(target_date)
+    cash = calculate_daily_cash_summary(target_date, business=business)
+    online = calculate_daily_online_summary(target_date, business=business)
     final_summary = compute_final_summary(cash_totals=cash, online_totals=online)
     total_business = final_summary["total_business"]
     total_expense = final_summary["total_expense"]
     total_balance = final_summary["total_balance"]
 
-    snapshot = DailyReportSnapshot.objects.select_related("finalized_by").filter(
-        date=target_date
-    ).first()
+    snap_qs = DailyReportSnapshot.objects.select_related("finalized_by").filter(date=target_date)
+    if business is not None:
+        snap_qs = snap_qs.filter(business=business)
+    snapshot = snap_qs.first()
 
     snapshot_is_stale = False
     if snapshot is not None:
@@ -131,39 +127,22 @@ def generate_daily_report(target_date: date_cls) -> dict:
     }
 
 
-def get_active_business_dates(start_date: date_cls, end_date: date_cls) -> list[date_cls]:
+def get_active_business_dates(
+    start_date: date_cls, end_date: date_cls, *, business=None
+) -> list[date_cls]:
     """Return sorted distinct dates with any active financial transaction or balance entry."""
     dates = set()
-    dates.update(
-        CashExpense.active_objects.filter(date__range=(start_date, end_date)).values_list(
-            "date", flat=True
-        )
-    )
-    dates.update(
-        DailyCashBalance.objects.filter(date__range=(start_date, end_date)).values_list(
-            "date", flat=True
-        )
-    )
-    dates.update(
-        OnlineExpense.active_objects.filter(date__range=(start_date, end_date)).values_list(
-            "date", flat=True
-        )
-    )
-    dates.update(
-        OnlineIncome.active_objects.filter(date__range=(start_date, end_date)).values_list(
-            "date", flat=True
-        )
-    )
-    dates.update(
-        DailyOnlineBalance.objects.filter(date__range=(start_date, end_date)).values_list(
-            "date", flat=True
-        )
-    )
-    dates.update(
-        DailyReportSnapshot.objects.filter(date__range=(start_date, end_date)).values_list(
-            "date", flat=True
-        )
-    )
+    for qs in (
+        CashExpense.active_objects.filter(date__range=(start_date, end_date)),
+        DailyCashBalance.objects.filter(date__range=(start_date, end_date)),
+        OnlineExpense.active_objects.filter(date__range=(start_date, end_date)),
+        OnlineIncome.active_objects.filter(date__range=(start_date, end_date)),
+        DailyOnlineBalance.objects.filter(date__range=(start_date, end_date)),
+        DailyReportSnapshot.objects.filter(date__range=(start_date, end_date)),
+    ):
+        if business is not None:
+            qs = qs.filter(business=business)
+        dates.update(qs.values_list("date", flat=True))
     return sorted(dates)
 
 
@@ -172,53 +151,50 @@ def generate_date_range_report(
     end_date: date_cls,
     *,
     include_empty_days: bool = False,
+    business=None,
 ) -> dict:
     """
-    Generate a consolidated report over [start_date, end_date] using 6 bulk SQL queries
-    (eliminating N+1 per-day queries) while reusing the exact canonical Decimal formula helpers.
-    Sums period flow figures across days while reporting point-in-time closing balances
-    from the latest active day rather than summing balances across dates.
+    Generate a tenant-scoped consolidated report over [start_date, end_date] using 6 bulk SQL queries.
     """
     if end_date < start_date:
         raise ValueError("end_date must be greater than or equal to start_date.")
     if (end_date - start_date).days > 366:
         raise ValueError("Date range cannot exceed 366 days.")
 
+    ce_qs = CashExpense.active_objects.filter(date__range=(start_date, end_date))
+    cb_qs = DailyCashBalance.objects.filter(date__range=(start_date, end_date))
+    oe_qs = OnlineExpense.active_objects.filter(date__range=(start_date, end_date))
+    oi_qs = OnlineIncome.active_objects.filter(date__range=(start_date, end_date))
+    ob_qs = DailyOnlineBalance.objects.filter(date__range=(start_date, end_date))
+    sn_qs = DailyReportSnapshot.objects.filter(date__range=(start_date, end_date))
+
+    if business is not None:
+        ce_qs = ce_qs.filter(business=business)
+        cb_qs = cb_qs.filter(business=business)
+        oe_qs = oe_qs.filter(business=business)
+        oi_qs = oi_qs.filter(business=business)
+        ob_qs = ob_qs.filter(business=business)
+        sn_qs = sn_qs.filter(business=business)
+
     cash_exp_by_date: dict[date_cls, Decimal] = {
         row["date"]: quantize_money(row["total"] or ZERO)
-        for row in CashExpense.active_objects.filter(date__range=(start_date, end_date))
-        .values("date")
-        .annotate(total=Sum("amount"))
+        for row in ce_qs.values("date").annotate(total=Sum("amount"))
     }
     cash_bal_by_date: dict[date_cls, Decimal] = {
-        d: quantize_money(val)
-        for d, val in DailyCashBalance.objects.filter(date__range=(start_date, end_date)).values_list(
-            "date", "physical_cash_balance"
-        )
+        d: quantize_money(val) for d, val in cb_qs.values_list("date", "physical_cash_balance")
     }
     online_exp_by_date: dict[date_cls, Decimal] = {
         row["date"]: quantize_money(row["total"] or ZERO)
-        for row in OnlineExpense.active_objects.filter(date__range=(start_date, end_date))
-        .values("date")
-        .annotate(total=Sum("amount"))
+        for row in oe_qs.values("date").annotate(total=Sum("amount"))
     }
     online_inc_by_date: dict[date_cls, Decimal] = {
         row["date"]: quantize_money(row["total"] or ZERO)
-        for row in OnlineIncome.active_objects.filter(date__range=(start_date, end_date))
-        .values("date")
-        .annotate(total=Sum("amount"))
+        for row in oi_qs.values("date").annotate(total=Sum("amount"))
     }
     online_open_by_date: dict[date_cls, Decimal] = {
-        d: quantize_money(val)
-        for d, val in DailyOnlineBalance.objects.filter(
-            date__range=(start_date, end_date)
-        ).values_list("date", "opening_balance")
+        d: quantize_money(val) for d, val in ob_qs.values_list("date", "opening_balance")
     }
-    finalized_by_date: dict[date_cls, bool] = dict(
-        DailyReportSnapshot.objects.filter(date__range=(start_date, end_date)).values_list(
-            "date", "is_finalized"
-        )
-    )
+    finalized_by_date: dict[date_cls, bool] = dict(sn_qs.values_list("date", "is_finalized"))
 
     if include_empty_days:
         total_days = (end_date - start_date).days + 1
@@ -336,14 +312,17 @@ def create_daily_report_snapshot(
     notes: str = "",
     finalize: bool = False,
     user=None,
+    business=None,
     ip_address: str | None = None,
 ) -> DailyReportSnapshot:
-    if DailyReportSnapshot.objects.filter(date=target_date).exists():
+    biz = _resolve_business(business, user)
+    if DailyReportSnapshot.objects.filter(business=biz, date=target_date).exists():
         raise ValueError(f"A daily report snapshot for {target_date.isoformat()} already exists.")
 
-    report = generate_daily_report(target_date)
+    report = generate_daily_report(target_date, business=biz)
     fields = _snapshot_fields_from_report(report)
     snapshot = DailyReportSnapshot.objects.create(
+        business=biz,
         date=target_date,
         notes=notes or "",
         is_finalized=finalize,
@@ -358,6 +337,7 @@ def create_daily_report_snapshot(
         object_id=snapshot.pk,
         action=AuditAction.FINALIZE if finalize else AuditAction.CREATE,
         user=user,
+        business=biz,
         new_data={"date": target_date, "is_finalized": finalize, **fields},
         reason=notes or "Daily report snapshot created",
         ip_address=ip_address,
@@ -372,15 +352,18 @@ def sync_or_finalize_daily_snapshot(
     notes: str = "",
     finalize: bool = True,
     user=None,
+    business=None,
     ip_address: str | None = None,
 ) -> tuple[DailyReportSnapshot, bool]:
-    existing = DailyReportSnapshot.objects.filter(date=target_date).first()
+    biz = _resolve_business(business, user)
+    existing = DailyReportSnapshot.objects.filter(business=biz, date=target_date).first()
     if not existing:
         created = create_daily_report_snapshot(
             target_date=target_date,
             notes=notes,
             finalize=finalize,
             user=user,
+            business=biz,
             ip_address=ip_address,
         )
         return created, True
@@ -391,7 +374,7 @@ def sync_or_finalize_daily_snapshot(
         "total_balance": existing.total_balance,
         "is_finalized": existing.is_finalized,
     }
-    report = generate_daily_report(target_date)
+    report = generate_daily_report(target_date, business=biz)
     fields = _snapshot_fields_from_report(report)
     for k, v in fields.items():
         setattr(existing, k, v)
@@ -409,6 +392,7 @@ def sync_or_finalize_daily_snapshot(
         object_id=existing.pk,
         action=AuditAction.FINALIZE if finalize else AuditAction.UPDATE,
         user=user,
+        business=biz,
         previous_data=previous,
         new_data={"date": target_date, "is_finalized": existing.is_finalized, **fields},
         reason=notes or "Daily report snapshot updated",

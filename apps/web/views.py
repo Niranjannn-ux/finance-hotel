@@ -11,14 +11,26 @@ class BasePageView(TemplateView):
         context = super().get_context_data(**kwargs)
         context["page_title"] = self.page_title
         context["active_nav"] = self.active_nav
-        context["hotel_name"] = getattr(settings, "HOTEL_NAME", "Janatha Hotel")
+        context["platform_name"] = getattr(settings, "PLATFORM_NAME", "HotelFinance")
         return context
+
+
+class LandingPageView(BasePageView):
+    template_name = "landing/index.html"
+    page_title = "Welcome"
+    active_nav = "landing"
 
 
 class LoginPageView(BasePageView):
     template_name = "auth/login.html"
     page_title = "Sign In"
     active_nav = "login"
+
+
+class SignupPageView(BasePageView):
+    template_name = "auth/signup.html"
+    page_title = "Create Account"
+    active_nav = "signup"
 
 
 class DashboardPageView(BasePageView):

@@ -1,8 +1,8 @@
-# Hotel Financial Management System
+# HotelFinance — Multi-Business Hotel Financial Management System
 
-A modular, production-grade **Hotel Financial Management System** built with **Django 5.2**, **Django REST Framework**, **PostgreSQL 16**, **JWT Authentication**, **Bootstrap 5**, and **58mm ESC/POS Thermal Receipt Printing**.
+A modular, multi-tenant **Hotel Financial Management System** ("one software, multiple businesses") built with **Django 5.2**, **Django REST Framework**, **PostgreSQL 16**, **JWT Authentication**, **Bootstrap 5**, and **58mm ESC/POS Thermal Receipt Printing**.
 
-Designed for real daily hotel and hospitality operations across **mobile phones, tablets, and desktop monitors**, with strict `Decimal` financial accuracy, soft-cancellation safety, and immutable audit trails.
+Designed for hotels, restaurants, cafes, and hospitality outlets across **mobile phones, tablets, and desktop monitors**, with strict `Decimal` financial accuracy, complete per-business data isolation, customizable business branding & logos, soft-cancellation safety, and immutable audit trails.
 
 ---
 
@@ -26,7 +26,9 @@ Designed for real daily hotel and hospitality operations across **mobile phones,
 
 ## Core Business Capabilities
 
-- **Role-Based Access & Audit Trail (`apps/accounts`, `apps/audit_logs`)**: Separate `ADMIN` and `STAFF` roles, soft-cancellation instead of hard deletion, `transaction.atomic()` writes, `client_request_id` idempotency keys, and full before/after JSON snapshots.
+- **Public Landing Page & Self-Service Business Onboarding (`apps/web`, `apps/accounts`)**: Neutral public About & Vision landing page (`/`), Login (`/login/`), and Sign Up (`/signup/`) where any hotel or hospitality business can create its own isolated workspace, owner `ADMIN` account, and starter categories in seconds.
+- **Multi-Business Tenant Isolation & Custom Branding (`apps/accounts`)**: Every business has strictly isolated users, categories, cash/online transactions, daily reports, snapshots, printer settings, and audit logs. Admins can customize their business name, address, phone, and upload a custom logo (`PATCH /api/v1/accounts/business/`), dynamically updating the workspace UI, favicon, PDF/PNG exports, WhatsApp summaries, and 58mm receipts.
+- **Role-Based Access & Audit Trail (`apps/accounts`, `apps/audit_logs`)**: Separate `ADMIN` and `STAFF` roles per business, soft-cancellation instead of hard deletion, `transaction.atomic()` writes, `client_request_id` idempotency keys, and full before/after JSON snapshots.
 - **Cash Management (`apps/cash_management`)**: Daily cash expense recording with reusable categories (pick existing or create inline), inline edit modal (name, amount, note) with audit history, and manually entered physical cash balance remaining.
 - **Online Payments (`apps/online_payments`)**: Official **Online Payments** tracking for online expenses, online income (reusable income sources), inline edit & soft-cancellation, gross transaction volume, net movement, and explicit opening/closing balance continuity.
 - **Daily & Historical Financial Reports (`apps/daily_reports`)**: Single-source-of-truth daily consolidation, bulk-query date-range history (zero N+1 queries), finalized daily snapshots with live-DB staleness detection, and one-click **PDF**, **PNG Image**, and **WhatsApp** export/sharing.
@@ -63,17 +65,17 @@ hotel-finance/
 │   ├── asgi.py & wsgi.py
 ├── apps/
 │   ├── core/               # Base models, Decimal validators, seed_categories cmd
-│   ├── accounts/           # Custom User (ADMIN/STAFF), JWT auth, permissions
-│   ├── audit_logs/         # Immutable financial & auth audit log trail
-│   ├── expense_categories/ # Case-insensitive reusable expense categories
-│   ├── income_categories/  # Case-insensitive reusable online income sources
-│   ├── cash_management/    # Cash expenses & manual physical cash balance
-│   ├── online_payments/    # Online expenses, online income, explicit opening balance
-│   ├── daily_reports/      # Consolidated daily/range reports & snapshots
-│   ├── dashboard/          # KPI & chart aggregation services
-│   ├── thermal_printing/   # 58mm ESC/POS receipt formatter & printer drivers
-│   └── web/                # Modular Bootstrap 5 page template views
-├── templates/              # Base shell + 11 responsive page templates
+│   ├── accounts/           # Business tenant model, Custom User (ADMIN/STAFF), JWT auth, permissions
+│   ├── audit_logs/         # Per-business immutable financial & auth audit log trail
+│   ├── expense_categories/ # Per-business case-insensitive reusable expense categories
+│   ├── income_categories/  # Per-business case-insensitive reusable online income sources
+│   ├── cash_management/    # Per-business cash expenses & manual physical cash balance
+│   ├── online_payments/    # Per-business online expenses, online income, explicit opening balance
+│   ├── daily_reports/      # Per-business consolidated daily/range reports, snapshots & PDF/PNG/WhatsApp exports
+│   ├── dashboard/          # Per-business KPI & chart aggregation services
+│   ├── thermal_printing/   # Per-business 58mm ESC/POS receipt formatter & printer drivers
+│   └── web/                # Public landing page + modular Bootstrap 5 app templates
+├── templates/              # Public landing/auth pages + base shell & 11 responsive app pages
 ├── static/                 # Responsive CSS + modular page JS controllers
 ├── tests/                  # Financial, API integration, review, and route tests
 ├── docs/ARCHITECTURE.md    # Detailed architectural design document
@@ -136,7 +138,9 @@ python manage.py collectstatic --noinput
   ```
 
 Open:
-- **Web App**: `http://127.0.0.1:8000/`
+- **Public Landing Page**: `http://127.0.0.1:8000/`
+- **Login / Sign Up**: `http://127.0.0.1:8000/login/` and `http://127.0.0.1:8000/signup/`
+- **Dashboard (after sign-in)**: `http://127.0.0.1:8000/dashboard/`
 - **Swagger UI**: `http://127.0.0.1:8000/api/docs/`
 - **ReDoc**: `http://127.0.0.1:8000/api/redoc/`
 - **Django Admin**: `http://127.0.0.1:8000/admin/`

@@ -1,4 +1,4 @@
-"""Reusable expense categories shared across Cash Management and Online Payments."""
+"""Reusable expense categories scoped per Business tenant."""
 from django.db import models
 from django.db.models.functions import Lower
 from apps.core.models import AuditTrackedModel
@@ -11,6 +11,14 @@ class ExpenseCategoryType(models.TextChoices):
 
 
 class ExpenseCategory(AuditTrackedModel):
+    business = models.ForeignKey(
+        "accounts.Business",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="expense_categories",
+        db_index=True,
+    )
     name = models.CharField(max_length=120)
     category_type = models.CharField(
         max_length=10,
@@ -26,7 +34,8 @@ class ExpenseCategory(AuditTrackedModel):
         constraints = [
             models.UniqueConstraint(
                 Lower("name"),
-                name="uniq_expense_category_name_ci",
+                "business",
+                name="uniq_expense_category_business_name_ci",
             )
         ]
         verbose_name = "Expense Category"

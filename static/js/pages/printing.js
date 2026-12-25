@@ -143,13 +143,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  function getBusinessMeta() {
+    const current = HotelAPI.getCurrentUser() || user;
+    const name = (current && current.business && current.business.name) || "HotelFinance";
+    const prefix = name.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "") || "HotelFinance";
+    return { name, prefix };
+  }
+
   document.getElementById("pr-save-pdf-btn").addEventListener("click", async () => {
     const selectedDate = dateInput.value || HotelAPI.todayISO();
+    const { prefix } = getBusinessMeta();
     try {
       const blob = await HotelAPI.fetchBlob(
         `/api/v1/daily-reports/export/pdf/?date=${encodeURIComponent(selectedDate)}`
       );
-      HotelAPI.saveBlobAsFile(blob, `Janatha_Hotel_Daily_Report_${selectedDate}.pdf`);
+      HotelAPI.saveBlobAsFile(blob, `${prefix}_Daily_Report_${selectedDate}.pdf`);
       HotelAPI.showToast("PDF report downloaded.");
     } catch (err) {
       HotelAPI.showToast(err.message, "danger");
@@ -158,16 +166,17 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("pr-save-img-btn").addEventListener("click", async () => {
     const selectedDate = dateInput.value || HotelAPI.todayISO();
+    const { name: bizName, prefix } = getBusinessMeta();
     try {
       const blob = await HotelAPI.fetchBlob(
         `/api/v1/daily-reports/export/image/?date=${encodeURIComponent(selectedDate)}`
       );
       const outcome = await HotelAPI.shareFileOrDownload({
         blob,
-        filename: `Janatha_Hotel_Daily_Report_${selectedDate}.png`,
+        filename: `${prefix}_Daily_Report_${selectedDate}.png`,
         mimeType: "image/png",
-        title: `Janatha Hotel Daily Report (${selectedDate})`,
-        text: `Janatha Hotel Daily Financial Report for ${selectedDate}`,
+        title: `${bizName} Daily Report (${selectedDate})`,
+        text: `${bizName} Daily Financial Report for ${selectedDate}`,
       });
       if (outcome === "downloaded") HotelAPI.showToast("PNG report image downloaded.");
     } catch (err) {

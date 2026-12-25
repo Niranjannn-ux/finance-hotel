@@ -1,8 +1,7 @@
-"""Financial calculation and transaction services for Online Payments."""
+"""Financial calculation and transaction services for Online Payments (tenant-scoped)."""
 from datetime import date as date_cls
 from decimal import Decimal
 from django.db import transaction
-from django.db.models import Sum
 from apps.audit_logs.models import AuditAction
 from apps.audit_logs.services import record_audit_log
 from apps.core.validators import (
@@ -18,8 +17,13 @@ from apps.income_categories.services import get_or_create_income_category
 from .models import DailyOnlineBalance, OnlineExpense, OnlineIncome
 
 
+def _resolve_business(business, user):
+    return business if business is not None else getattr(user, "business", None)
+
+
 def _expense_snapshot(expense: OnlineExpense) -> dict:
     return {
+        "business_id": expense.business_id,
         "date": expense.date,
         "category_id": expense.category_id,
         "category_name": expense.category.name,
@@ -32,6 +36,7 @@ def _expense_snapshot(expense: OnlineExpense) -> dict:
 
 def _income_snapshot(income: OnlineIncome) -> dict:
     return {
+        "business_id": income.business_id,
         "date": income.date,
         "income_source_id": income.income_source_id,
         "income_source_name": income.income_source.name,
@@ -44,6 +49,7 @@ def _income_snapshot(income: OnlineIncome) -> dict:
 
 def _opening_balance_snapshot(record: DailyOnlineBalance) -> dict:
     return {
+        "business_id": record.business_id,
         "date": record.date,
         "opening_balance": record.opening_balance,
         "note": record.note,
@@ -63,10 +69,12 @@ def create_online_expense(
     note: str = "",
     client_request_id: str | None = None,
     user=None,
+    business=None,
     ip_address: str | None = None,
 ) -> OnlineExpense:
     validate_positive_amount(amount)
     quantized_amount = quantize_money(amount)
+    biz = _resolve_business(business, user)
 
     if category is None:
         if not category_name:
@@ -75,10 +83,14 @@ def create_online_expense(
             name=category_name,
             category_type=ExpenseCategoryType.ONLINE,
             user=user,
+            business=biz,
             ip_address=ip_address,
         )
+    elif biz is not None and category.business_id != biz.id:
+        raise ValueError("Selected expense category does not belong to this business.")
 
     expense = OnlineExpense.objects.create(
+        business=biz,
         date=expense_date,
         category=category,
         amount=quantized_amount,
@@ -92,6 +104,7 @@ def create_online_expense(
         object_id=expense.pk,
         action=AuditAction.CREATE,
         user=user,
+        business=biz,
         new_data=_expense_snapshot(expense),
         ip_address=ip_address,
     )
@@ -111,16 +124,22 @@ def update_online_expense(
         raise ValueError("Cancelled online expenses cannot be modified.")
 
     previous = _expense_snapshot(expense)
+    biz = expense.business
+    validated_data.pop("business", None)
+
     if category_name and not validated_data.get("category"):
         category, _ = get_or_create_expense_category(
             name=category_name,
             category_type=ExpenseCategoryType.ONLINE,
             user=user,
+            business=biz,
             ip_address=ip_address,
         )
         validated_data["category"] = category
     elif "category" in validated_data and validated_data["category"] is None:
         validated_data.pop("category")
+    elif "category" in validated_data and biz is not None and validated_data["category"].business_id != biz.id:
+        raise ValueError("Selected expense category does not belong to this business.")
 
     if "amount" in validated_data:
         validate_positive_amount(validated_data["amount"])
@@ -136,6 +155,7 @@ def update_online_expense(
         object_id=expense.pk,
         action=AuditAction.UPDATE,
         user=user,
+        business=biz,
         previous_data=previous,
         new_data=_expense_snapshot(expense),
         ip_address=ip_address,
@@ -160,6 +180,7 @@ def cancel_online_expense(
         object_id=expense.pk,
         action=AuditAction.CANCEL,
         user=user,
+        business=expense.business,
         previous_data=previous,
         new_data=_expense_snapshot(expense),
         reason=reason or "Cancelled online expense",
@@ -181,10 +202,12 @@ def create_online_income(
     note: str = "",
     client_request_id: str | None = None,
     user=None,
+    business=None,
     ip_address: str | None = None,
 ) -> OnlineIncome:
     validate_positive_amount(amount)
     quantized_amount = quantize_money(amount)
+    biz = _resolve_business(business, user)
 
     if income_source is None:
         if not income_source_name:
@@ -194,10 +217,14 @@ def create_online_income(
         income_source, _ = get_or_create_income_category(
             name=income_source_name,
             user=user,
+            business=biz,
             ip_address=ip_address,
         )
+    elif biz is not None and income_source.business_id != biz.id:
+        raise ValueError("Selected income source does not belong to this business.")
 
     income = OnlineIncome.objects.create(
+        business=biz,
         date=income_date,
         income_source=income_source,
         amount=quantized_amount,
@@ -211,6 +238,7 @@ def create_online_income(
         object_id=income.pk,
         action=AuditAction.CREATE,
         user=user,
+        business=biz,
         new_data=_income_snapshot(income),
         ip_address=ip_address,
     )
@@ -230,15 +258,25 @@ def update_online_income(
         raise ValueError("Cancelled online income entries cannot be modified.")
 
     previous = _income_snapshot(income)
+    biz = income.business
+    validated_data.pop("business", None)
+
     if income_source_name and not validated_data.get("income_source"):
         source, _ = get_or_create_income_category(
             name=income_source_name,
             user=user,
+            business=biz,
             ip_address=ip_address,
         )
         validated_data["income_source"] = source
     elif "income_source" in validated_data and validated_data["income_source"] is None:
         validated_data.pop("income_source")
+    elif (
+        "income_source" in validated_data
+        and biz is not None
+        and validated_data["income_source"].business_id != biz.id
+    ):
+        raise ValueError("Selected income source does not belong to this business.")
 
     if "amount" in validated_data:
         validate_positive_amount(validated_data["amount"])
@@ -254,6 +292,7 @@ def update_online_income(
         object_id=income.pk,
         action=AuditAction.UPDATE,
         user=user,
+        business=biz,
         previous_data=previous,
         new_data=_income_snapshot(income),
         ip_address=ip_address,
@@ -278,6 +317,7 @@ def cancel_online_income(
         object_id=income.pk,
         action=AuditAction.CANCEL,
         user=user,
+        business=income.business,
         previous_data=previous,
         new_data=_income_snapshot(income),
         reason=reason or "Cancelled online income",
@@ -296,13 +336,16 @@ def create_daily_online_balance(
     opening_balance: Decimal,
     note: str = "",
     user=None,
+    business=None,
     ip_address: str | None = None,
 ) -> DailyOnlineBalance:
     validate_non_negative_amount(opening_balance)
-    if DailyOnlineBalance.objects.filter(date=balance_date).exists():
+    biz = _resolve_business(business, user)
+    if DailyOnlineBalance.objects.filter(business=biz, date=balance_date).exists():
         raise ValueError(f"Online opening balance for {balance_date.isoformat()} already exists.")
 
     record = DailyOnlineBalance.objects.create(
+        business=biz,
         date=balance_date,
         opening_balance=quantize_money(opening_balance),
         note=note or "",
@@ -314,6 +357,7 @@ def create_daily_online_balance(
         object_id=record.pk,
         action=AuditAction.CREATE,
         user=user,
+        business=biz,
         new_data=_opening_balance_snapshot(record),
         ip_address=ip_address,
     )
@@ -329,6 +373,7 @@ def update_daily_online_balance(
     ip_address: str | None = None,
 ) -> DailyOnlineBalance:
     previous = _opening_balance_snapshot(record)
+    validated_data.pop("business", None)
     if "opening_balance" in validated_data:
         validate_non_negative_amount(validated_data["opening_balance"])
         validated_data["opening_balance"] = quantize_money(validated_data["opening_balance"])
@@ -341,6 +386,7 @@ def update_daily_online_balance(
         object_id=record.pk,
         action=AuditAction.UPDATE,
         user=user,
+        business=record.business,
         previous_data=previous,
         new_data=_opening_balance_snapshot(record),
         ip_address=ip_address,
@@ -355,9 +401,11 @@ def upsert_daily_online_balance(
     opening_balance: Decimal,
     note: str = "",
     user=None,
+    business=None,
     ip_address: str | None = None,
 ) -> tuple[DailyOnlineBalance, bool]:
-    existing = DailyOnlineBalance.objects.filter(date=balance_date).first()
+    biz = _resolve_business(business, user)
+    existing = DailyOnlineBalance.objects.filter(business=biz, date=balance_date).first()
     if existing:
         updated = update_daily_online_balance(
             record=existing,
@@ -371,44 +419,30 @@ def upsert_daily_online_balance(
         opening_balance=opening_balance,
         note=note,
         user=user,
+        business=biz,
         ip_address=ip_address,
     )
     return created, True
 
 
-def get_previous_online_closing_balance(target_date: date_cls) -> dict:
+def get_previous_online_closing_balance(target_date: date_cls, *, business=None) -> dict:
     """
     Look up the most recent prior date with any Online Payments opening balance
-    or active online transaction, and compute its closing balance so staff can
-    explicitly carry historical closing balances forward.
+    or active online transaction for this business, and compute its closing balance.
     """
+    bal_qs = DailyOnlineBalance.objects.filter(date__lt=target_date)
+    exp_qs = OnlineExpense.active_objects.filter(date__lt=target_date)
+    inc_qs = OnlineIncome.active_objects.filter(date__lt=target_date)
+    if business is not None:
+        bal_qs = bal_qs.filter(business=business)
+        exp_qs = exp_qs.filter(business=business)
+        inc_qs = inc_qs.filter(business=business)
+
     candidate_dates = []
-    prior_bal = (
-        DailyOnlineBalance.objects.filter(date__lt=target_date)
-        .order_by("-date")
-        .values_list("date", flat=True)
-        .first()
-    )
-    if prior_bal:
-        candidate_dates.append(prior_bal)
-
-    prior_exp = (
-        OnlineExpense.active_objects.filter(date__lt=target_date)
-        .order_by("-date")
-        .values_list("date", flat=True)
-        .first()
-    )
-    if prior_exp:
-        candidate_dates.append(prior_exp)
-
-    prior_inc = (
-        OnlineIncome.active_objects.filter(date__lt=target_date)
-        .order_by("-date")
-        .values_list("date", flat=True)
-        .first()
-    )
-    if prior_inc:
-        candidate_dates.append(prior_inc)
+    for qs in (bal_qs, exp_qs, inc_qs):
+        d = qs.order_by("-date").values_list("date", flat=True).first()
+        if d:
+            candidate_dates.append(d)
 
     if not candidate_dates:
         return {
@@ -418,7 +452,7 @@ def get_previous_online_closing_balance(target_date: date_cls) -> dict:
         }
 
     latest_prior_date = max(candidate_dates)
-    prior_summary = calculate_daily_online_summary(latest_prior_date)
+    prior_summary = calculate_daily_online_summary(latest_prior_date, business=business)
     return {
         "has_previous": True,
         "previous_date": latest_prior_date,
@@ -454,33 +488,30 @@ def compute_online_totals(
     }
 
 
-def calculate_daily_online_summary(target_date: date_cls) -> dict:
+def calculate_daily_online_summary(target_date: date_cls, *, business=None) -> dict:
     """
-    Single source of truth for daily Online Payments calculations:
-      Total Online Expense        = Sum of active online expenses
-      Total Online Income         = Sum of active online income
-      Total Online Payment Income = Total Online Expense + Total Online Income
-                                    (gross online transaction-volume figure, NOT net balance)
-      Online Net Movement         = Total Online Income - Total Online Expense
-      Online Closing Balance      = Opening Online Balance + Online Net Movement
+    Single source of truth for daily Online Payments calculations (scoped by business).
     """
-    expenses = list(
-        OnlineExpense.active_objects.select_related("category", "created_by")
-        .filter(date=target_date)
-        .order_by("created_at", "id")
+    exp_qs = OnlineExpense.active_objects.select_related("category", "created_by").filter(
+        date=target_date
     )
-    incomes = list(
-        OnlineIncome.active_objects.select_related("income_source", "created_by")
-        .filter(date=target_date)
-        .order_by("created_at", "id")
+    inc_qs = OnlineIncome.active_objects.select_related("income_source", "created_by").filter(
+        date=target_date
     )
+    open_qs = DailyOnlineBalance.objects.filter(date=target_date)
+
+    if business is not None:
+        exp_qs = exp_qs.filter(business=business)
+        inc_qs = inc_qs.filter(business=business)
+        open_qs = open_qs.filter(business=business)
+
+    expenses = list(exp_qs.order_by("created_at", "id"))
+    incomes = list(inc_qs.order_by("created_at", "id"))
 
     raw_expense_total = sum((exp.amount for exp in expenses), ZERO)
     raw_income_total = sum((inc.amount for inc in incomes), ZERO)
 
-    opening_record = DailyOnlineBalance.objects.filter(date=target_date).only(
-        "id", "opening_balance", "note"
-    ).first()
+    opening_record = open_qs.only("id", "opening_balance", "note").first()
     is_opening_balance_set = opening_record is not None
     opening_balance_assumption = (
         ""

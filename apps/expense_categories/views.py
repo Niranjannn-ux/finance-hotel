@@ -27,7 +27,7 @@ class ExpenseCategoryViewSet(viewsets.ModelViewSet):
     ordering = ["name"]
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(business=self.request.user.business)
         # Optional convenience filter ?scope=CASH or ?scope=ONLINE includes BOTH
         scope = self.request.query_params.get("scope", "").upper()
         if scope in (ExpenseCategoryType.CASH, ExpenseCategoryType.ONLINE):
@@ -45,6 +45,7 @@ class ExpenseCategoryViewSet(viewsets.ModelViewSet):
             category_type=serializer.validated_data.get("category_type", ExpenseCategoryType.BOTH),
             description=serializer.validated_data.get("description", ""),
             user=request.user,
+            business=request.user.business,
             ip_address=get_client_ip(request),
         )
         return Response(self.get_serializer(category).data, status=status.HTTP_201_CREATED)

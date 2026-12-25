@@ -8,10 +8,18 @@ from apps.core.models import AuditTrackedModel
 class DailyReportSnapshot(AuditTrackedModel):
     """
     Optional persisted daily closing snapshot generated from Cash Management
-    and Online Payments calculation services. Unique per business date.
+    and Online Payments calculation services. Unique per (business, date).
     """
 
-    date = models.DateField(unique=True, db_index=True)
+    business = models.ForeignKey(
+        "accounts.Business",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="daily_report_snapshots",
+        db_index=True,
+    )
+    date = models.DateField(db_index=True)
 
     # Cash section
     total_cash_expense = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
@@ -49,6 +57,12 @@ class DailyReportSnapshot(AuditTrackedModel):
 
     class Meta:
         ordering = ["-date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["business", "date"],
+                name="uniq_daily_report_snapshot_business_date",
+            )
+        ]
         verbose_name = "Daily Report Snapshot"
         verbose_name_plural = "Daily Report Snapshots"
 

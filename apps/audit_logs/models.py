@@ -15,6 +15,14 @@ class AuditAction(models.TextChoices):
 
 
 class AuditLog(models.Model):
+    business = models.ForeignKey(
+        "accounts.Business",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="audit_logs",
+        db_index=True,
+    )
     model_name = models.CharField(max_length=100, db_index=True)
     object_id = models.CharField(max_length=64, db_index=True)
     action = models.CharField(max_length=20, choices=AuditAction.choices, db_index=True)

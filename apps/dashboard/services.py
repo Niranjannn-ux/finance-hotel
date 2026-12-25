@@ -1,4 +1,4 @@
-"""Dashboard aggregation services built atop daily_reports and transaction models."""
+"""Dashboard aggregation services built atop daily_reports (tenant-scoped)."""
 from calendar import monthrange
 from datetime import date as date_cls, timedelta
 from decimal import Decimal
@@ -9,14 +9,20 @@ from apps.daily_reports.services import generate_daily_report, generate_date_ran
 from apps.online_payments.models import OnlineExpense, OnlineIncome
 
 
-def get_expense_breakdown(start_date: date_cls, end_date: date_cls) -> list[dict]:
+def get_expense_breakdown(
+    start_date: date_cls, end_date: date_cls, *, business=None
+) -> list[dict]:
     """Combine Cash and Online expenses by reusable ExpenseCategory over a date range."""
     combined: dict[int, dict] = {}
 
-    cash_rows = (
-        CashExpense.active_objects.filter(date__range=(start_date, end_date))
-        .values("category_id", "category__name")
-        .annotate(total=Sum("amount"), count=Count("id"))
+    cash_qs = CashExpense.active_objects.filter(date__range=(start_date, end_date))
+    online_qs = OnlineExpense.active_objects.filter(date__range=(start_date, end_date))
+    if business is not None:
+        cash_qs = cash_qs.filter(business=business)
+        online_qs = online_qs.filter(business=business)
+
+    cash_rows = cash_qs.values("category_id", "category__name").annotate(
+        total=Sum("amount"), count=Count("id")
     )
     for row in cash_rows:
         cat_id = row["category_id"]
@@ -29,10 +35,8 @@ def get_expense_breakdown(start_date: date_cls, end_date: date_cls) -> list[dict
             "transaction_count": row["count"],
         }
 
-    online_rows = (
-        OnlineExpense.active_objects.filter(date__range=(start_date, end_date))
-        .values("category_id", "category__name")
-        .annotate(total=Sum("amount"), count=Count("id"))
+    online_rows = online_qs.values("category_id", "category__name").annotate(
+        total=Sum("amount"), count=Count("id")
     )
     for row in online_rows:
         cat_id = row["category_id"]
@@ -56,11 +60,15 @@ def get_expense_breakdown(start_date: date_cls, end_date: date_cls) -> list[dict
     return sorted(combined.values(), key=lambda x: x["total_amount"], reverse=True)
 
 
-def get_income_breakdown(start_date: date_cls, end_date: date_cls) -> list[dict]:
+def get_income_breakdown(
+    start_date: date_cls, end_date: date_cls, *, business=None
+) -> list[dict]:
     """Aggregate Online Payments income by reusable IncomeCategory over a date range."""
+    inc_qs = OnlineIncome.active_objects.filter(date__range=(start_date, end_date))
+    if business is not None:
+        inc_qs = inc_qs.filter(business=business)
     rows = (
-        OnlineIncome.active_objects.filter(date__range=(start_date, end_date))
-        .values("income_source_id", "income_source__name")
+        inc_qs.values("income_source_id", "income_source__name")
         .annotate(total=Sum("amount"), count=Count("id"))
         .order_by("-total")
     )
@@ -75,12 +83,14 @@ def get_income_breakdown(start_date: date_cls, end_date: date_cls) -> list[dict]
     ]
 
 
-def get_monthly_summary(year: int, month: int) -> dict:
+def get_monthly_summary(year: int, month: int, *, business=None) -> dict:
     """Compute monthly business summary by delegating to generate_date_range_report."""
     _, last_day = monthrange(year, month)
     start_date = date_cls(year, month, 1)
     end_date = date_cls(year, month, last_day)
-    range_report = generate_date_range_report(start_date, end_date, include_empty_days=False)
+    range_report = generate_date_range_report(
+        start_date, end_date, include_empty_days=False, business=business
+    )
 
     days_active = range_report["days_count"]
     total_business = range_report["period_totals"]["total_business"]
@@ -96,8 +106,8 @@ def get_monthly_summary(year: int, month: int) -> dict:
         "average_daily_business": avg_daily_business,
         "period_totals": range_report["period_totals"],
         "latest_balances": range_report["latest_balances"],
-        "expense_breakdown": get_expense_breakdown(start_date, end_date),
-        "income_breakdown": get_income_breakdown(start_date, end_date),
+        "expense_breakdown": get_expense_breakdown(start_date, end_date, business=business),
+        "income_breakdown": get_income_breakdown(start_date, end_date, business=business),
     }
 
 
@@ -107,26 +117,22 @@ def get_dashboard_overview(
     history_days: int = 14,
     year: int | None = None,
     month: int | None = None,
+    business=None,
 ) -> dict:
-    """
-    Assemble complete dashboard payload:
-      - Today's financial KPIs
-      - Daily business history (last `history_days` days)
-      - Monthly business summary
-      - Expense breakdown & Income breakdown
-    """
     history_days = max(1, min(history_days, 90))
-    today_report = generate_daily_report(target_date)
+    today_report = generate_daily_report(target_date, business=business)
     cash = today_report["cash_section"]
     online = today_report["online_payments_section"]
     summary = today_report["final_summary"]
 
     hist_start = target_date - timedelta(days=history_days - 1)
-    history_range = generate_date_range_report(hist_start, target_date, include_empty_days=True)
+    history_range = generate_date_range_report(
+        hist_start, target_date, include_empty_days=True, business=business
+    )
 
     summary_year = year or target_date.year
     summary_month = month or target_date.month
-    monthly = get_monthly_summary(summary_year, summary_month)
+    monthly = get_monthly_summary(summary_year, summary_month, business=business)
 
     return {
         "date": target_date,

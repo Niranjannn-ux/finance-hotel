@@ -1,8 +1,7 @@
-"""Financial calculation and transaction services for Cash Management."""
+"""Financial calculation and transaction services for Cash Management (tenant-scoped)."""
 from datetime import date as date_cls
 from decimal import Decimal
 from django.db import transaction
-from django.db.models import Sum
 from apps.audit_logs.models import AuditAction
 from apps.audit_logs.services import record_audit_log
 from apps.core.validators import ZERO, quantize_money, validate_non_negative_amount, validate_positive_amount
@@ -11,8 +10,13 @@ from apps.expense_categories.services import get_or_create_expense_category
 from .models import CashExpense, DailyCashBalance
 
 
+def _resolve_business(business, user):
+    return business if business is not None else getattr(user, "business", None)
+
+
 def _expense_snapshot(expense: CashExpense) -> dict:
     return {
+        "business_id": expense.business_id,
         "date": expense.date,
         "category_id": expense.category_id,
         "category_name": expense.category.name,
@@ -25,6 +29,7 @@ def _expense_snapshot(expense: CashExpense) -> dict:
 
 def _balance_snapshot(balance: DailyCashBalance) -> dict:
     return {
+        "business_id": balance.business_id,
         "date": balance.date,
         "physical_cash_balance": balance.physical_cash_balance,
         "note": balance.note,
@@ -41,10 +46,12 @@ def create_cash_expense(
     note: str = "",
     client_request_id: str | None = None,
     user=None,
+    business=None,
     ip_address: str | None = None,
 ) -> CashExpense:
     validate_positive_amount(amount)
     quantized_amount = quantize_money(amount)
+    biz = _resolve_business(business, user)
 
     if category is None:
         if not category_name:
@@ -53,10 +60,14 @@ def create_cash_expense(
             name=category_name,
             category_type=ExpenseCategoryType.CASH,
             user=user,
+            business=biz,
             ip_address=ip_address,
         )
+    elif biz is not None and category.business_id != biz.id:
+        raise ValueError("Selected expense category does not belong to this business.")
 
     expense = CashExpense.objects.create(
+        business=biz,
         date=expense_date,
         category=category,
         amount=quantized_amount,
@@ -70,6 +81,7 @@ def create_cash_expense(
         object_id=expense.pk,
         action=AuditAction.CREATE,
         user=user,
+        business=biz,
         new_data=_expense_snapshot(expense),
         ip_address=ip_address,
     )
@@ -89,16 +101,22 @@ def update_cash_expense(
         raise ValueError("Cancelled cash expenses cannot be modified.")
 
     previous = _expense_snapshot(expense)
+    biz = expense.business
+    validated_data.pop("business", None)
+
     if category_name and not validated_data.get("category"):
         category, _ = get_or_create_expense_category(
             name=category_name,
             category_type=ExpenseCategoryType.CASH,
             user=user,
+            business=biz,
             ip_address=ip_address,
         )
         validated_data["category"] = category
     elif "category" in validated_data and validated_data["category"] is None:
         validated_data.pop("category")
+    elif "category" in validated_data and biz is not None and validated_data["category"].business_id != biz.id:
+        raise ValueError("Selected expense category does not belong to this business.")
 
     if "amount" in validated_data:
         validate_positive_amount(validated_data["amount"])
@@ -114,6 +132,7 @@ def update_cash_expense(
         object_id=expense.pk,
         action=AuditAction.UPDATE,
         user=user,
+        business=biz,
         previous_data=previous,
         new_data=_expense_snapshot(expense),
         ip_address=ip_address,
@@ -138,6 +157,7 @@ def cancel_cash_expense(
         object_id=expense.pk,
         action=AuditAction.CANCEL,
         user=user,
+        business=expense.business,
         previous_data=previous,
         new_data=_expense_snapshot(expense),
         reason=reason or "Cancelled cash expense",
@@ -153,13 +173,16 @@ def create_daily_cash_balance(
     physical_cash_balance: Decimal,
     note: str = "",
     user=None,
+    business=None,
     ip_address: str | None = None,
 ) -> DailyCashBalance:
     validate_non_negative_amount(physical_cash_balance)
-    if DailyCashBalance.objects.filter(date=balance_date).exists():
+    biz = _resolve_business(business, user)
+    if DailyCashBalance.objects.filter(business=biz, date=balance_date).exists():
         raise ValueError(f"Physical cash balance for {balance_date.isoformat()} already exists.")
 
     balance = DailyCashBalance.objects.create(
+        business=biz,
         date=balance_date,
         physical_cash_balance=quantize_money(physical_cash_balance),
         note=note or "",
@@ -171,6 +194,7 @@ def create_daily_cash_balance(
         object_id=balance.pk,
         action=AuditAction.CREATE,
         user=user,
+        business=biz,
         new_data=_balance_snapshot(balance),
         ip_address=ip_address,
     )
@@ -186,6 +210,7 @@ def update_daily_cash_balance(
     ip_address: str | None = None,
 ) -> DailyCashBalance:
     previous = _balance_snapshot(balance)
+    validated_data.pop("business", None)
     if "physical_cash_balance" in validated_data:
         validate_non_negative_amount(validated_data["physical_cash_balance"])
         validated_data["physical_cash_balance"] = quantize_money(
@@ -200,6 +225,7 @@ def update_daily_cash_balance(
         object_id=balance.pk,
         action=AuditAction.UPDATE,
         user=user,
+        business=balance.business,
         previous_data=previous,
         new_data=_balance_snapshot(balance),
         ip_address=ip_address,
@@ -214,9 +240,11 @@ def upsert_daily_cash_balance(
     physical_cash_balance: Decimal,
     note: str = "",
     user=None,
+    business=None,
     ip_address: str | None = None,
 ) -> tuple[DailyCashBalance, bool]:
-    existing = DailyCashBalance.objects.filter(date=balance_date).first()
+    biz = _resolve_business(business, user)
+    existing = DailyCashBalance.objects.filter(business=biz, date=balance_date).first()
     if existing:
         updated = update_daily_cash_balance(
             balance=existing,
@@ -233,6 +261,7 @@ def upsert_daily_cash_balance(
         physical_cash_balance=physical_cash_balance,
         note=note,
         user=user,
+        business=biz,
         ip_address=ip_address,
     )
     return created, True
@@ -251,23 +280,25 @@ def compute_cash_totals(
     }
 
 
-def calculate_daily_cash_summary(target_date: date_cls) -> dict:
+def calculate_daily_cash_summary(target_date: date_cls, *, business=None) -> dict:
     """
-    Single source of truth for daily cash calculations:
+    Single source of truth for daily cash calculations (scoped by business):
       Total Cash Expense = Sum of all active cash expenses for the date
       Physical Cash Balance = Manually entered physical cash balance for the date
       Total Cash = Total Cash Expense + Physical Cash Balance
     """
-    expenses = list(
-        CashExpense.active_objects.select_related("category", "created_by")
-        .filter(date=target_date)
-        .order_by("created_at", "id")
+    exp_qs = CashExpense.active_objects.select_related("category", "created_by").filter(
+        date=target_date
     )
+    bal_qs = DailyCashBalance.objects.filter(date=target_date)
+    if business is not None:
+        exp_qs = exp_qs.filter(business=business)
+        bal_qs = bal_qs.filter(business=business)
+
+    expenses = list(exp_qs.order_by("created_at", "id"))
     raw_expense_total = sum((exp.amount for exp in expenses), ZERO)
 
-    balance_record = DailyCashBalance.objects.filter(date=target_date).only(
-        "id", "physical_cash_balance", "note"
-    ).first()
+    balance_record = bal_qs.only("id", "physical_cash_balance", "note").first()
     is_cash_balance_entered = balance_record is not None
     totals = compute_cash_totals(
         total_cash_expense=raw_expense_total,

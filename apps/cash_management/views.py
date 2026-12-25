@@ -41,7 +41,7 @@ class CashExpenseViewSet(viewsets.ModelViewSet):
     ordering = ["-date", "-created_at"]
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(business=self.request.user.business)
         include_cancelled = self.request.query_params.get("include_cancelled", "false").lower()
         if include_cancelled not in ("true", "1", "yes") and "is_cancelled" not in self.request.query_params:
             qs = qs.filter(is_cancelled=False)
@@ -66,6 +66,7 @@ class CashExpenseViewSet(viewsets.ModelViewSet):
                 note=data.get("note", ""),
                 client_request_id=data.get("client_request_id"),
                 user=request.user,
+                business=request.user.business,
                 ip_address=get_client_ip(request),
             )
         except ValueError as exc:
@@ -120,6 +121,9 @@ class DailyCashBalanceViewSet(viewsets.ModelViewSet):
     ordering = ["-date"]
     http_method_names = ["get", "post", "put", "patch", "head", "options"]
 
+    def get_queryset(self):
+        return super().get_queryset().filter(business=self.request.user.business)
+
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -130,6 +134,7 @@ class DailyCashBalanceViewSet(viewsets.ModelViewSet):
                 physical_cash_balance=data["physical_cash_balance"],
                 note=data.get("note", ""),
                 user=request.user,
+                business=request.user.business,
                 ip_address=get_client_ip(request),
             )
         except ValueError as exc:
@@ -159,6 +164,7 @@ class DailyCashBalanceViewSet(viewsets.ModelViewSet):
             physical_cash_balance=data["physical_cash_balance"],
             note=data.get("note", ""),
             user=request.user,
+            business=request.user.business,
             ip_address=get_client_ip(request),
         )
         return Response(
@@ -190,5 +196,5 @@ class DailyCashSummaryView(APIView):
         else:
             target_date = timezone.localdate()
 
-        summary = calculate_daily_cash_summary(target_date)
+        summary = calculate_daily_cash_summary(target_date, business=request.user.business)
         return Response(summary, status=status.HTTP_200_OK)

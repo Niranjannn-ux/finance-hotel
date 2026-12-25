@@ -8,7 +8,9 @@ from django.test import Client
     "url",
     [
         "/",
+        "/dashboard/",
         "/login/",
+        "/signup/",
         "/cash/",
         "/online/expenses/",
         "/online/income/",

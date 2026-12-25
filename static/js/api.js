@@ -129,7 +129,9 @@ window.HotelAPI = (function () {
   }
 
   async function request(url, options = {}, retry = true) {
-    const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+    const isFormData = options.body instanceof FormData;
+    const defaultHeaders = isFormData ? {} : { "Content-Type": "application/json" };
+    const headers = Object.assign(defaultHeaders, options.headers || {});
     const token = getAccessToken();
     if (token) {
       headers["Authorization"] = `Bearer ${token}`;
@@ -232,6 +234,7 @@ window.HotelAPI = (function () {
     post: (url, body) => request(url, { method: "POST", body: JSON.stringify(body) }),
     put: (url, body) => request(url, { method: "PUT", body: JSON.stringify(body) }),
     patch: (url, body) => request(url, { method: "PATCH", body: JSON.stringify(body) }),
+    patchFormData: (url, formData) => request(url, { method: "PATCH", body: formData }),
     del: (url, body) =>
       request(url, {
         method: "DELETE",

@@ -17,3 +17,6 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     search_fields = ["model_name", "object_id", "username_snapshot", "reason"]
     ordering_fields = ["timestamp", "action", "model_name"]
     ordering = ["-timestamp"]
+
+    def get_queryset(self):
+        return super().get_queryset().filter(business=self.request.user.business)

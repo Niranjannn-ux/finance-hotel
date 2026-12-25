@@ -165,13 +165,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  function getBusinessMeta() {
+    const current = HotelAPI.getCurrentUser() || user;
+    const name = (current && current.business && current.business.name) || "HotelFinance";
+    const prefix = name.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "") || "HotelFinance";
+    return { name, prefix };
+  }
+
   async function handleExport(kind, mode) {
     const selectedDate = dateInput.value || HotelAPI.todayISO();
     const isPdf = kind === "pdf";
+    const { name: bizName, prefix: bizPrefix } = getBusinessMeta();
     const endpoint = isPdf
       ? `/api/v1/daily-reports/export/pdf/?date=${encodeURIComponent(selectedDate)}`
       : `/api/v1/daily-reports/export/image/?date=${encodeURIComponent(selectedDate)}`;
-    const filename = `Janatha_Hotel_Daily_Report_${selectedDate}.${isPdf ? "pdf" : "png"}`;
+    const filename = `${bizPrefix}_Daily_Report_${selectedDate}.${isPdf ? "pdf" : "png"}`;
     const mimeType = isPdf ? "application/pdf" : "image/png";
 
     try {
@@ -185,8 +193,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         blob,
         filename,
         mimeType,
-        title: `Janatha Hotel Daily Report (${selectedDate})`,
-        text: `Janatha Hotel Daily Financial Report for ${selectedDate}`,
+        title: `${bizName} Daily Report (${selectedDate})`,
+        text: `${bizName} Daily Financial Report for ${selectedDate}`,
       });
       if (outcome === "shared") {
         HotelAPI.showToast("Report shared.");

@@ -1,6 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
   if (HotelAPI.getAccessToken()) {
-    window.location.href = "/";
+    window.location.href = "/dashboard/";
     return;
   }
 
@@ -27,7 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const data = await HotelAPI.post("/api/v1/accounts/login/", { username, password });
       HotelAPI.setSession(data.access, data.refresh, data.user);
-      window.location.href = "/";
+      window.location.href = "/dashboard/";
     } catch (err) {
       errorBox.textContent = err.message || "Invalid credentials.";
       errorBox.classList.remove("d-none");

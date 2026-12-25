@@ -52,7 +52,7 @@ class DailyReportView(APIView):
         else:
             target_date = timezone.localdate()
 
-        report = generate_daily_report(target_date)
+        report = generate_daily_report(target_date, business=request.user.business)
         return Response(report, status=status.HTTP_200_OK)
 
 
@@ -96,6 +96,7 @@ class DateRangeReportView(APIView):
                 start_date,
                 end_date,
                 include_empty_days=include_empty,
+                business=request.user.business,
             )
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
@@ -114,6 +115,9 @@ class DailyReportSnapshotViewSet(viewsets.ModelViewSet):
     ordering = ["-date"]
     http_method_names = ["get", "post", "head", "options"]
 
+    def get_queryset(self):
+        return super().get_queryset().filter(business=self.request.user.business)
+
     def create(self, request, *args, **kwargs):
         serializer = SnapshotRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -124,6 +128,7 @@ class DailyReportSnapshotViewSet(viewsets.ModelViewSet):
                 notes=data.get("notes", ""),
                 finalize=data.get("finalize", False),
                 user=request.user,
+                business=request.user.business,
                 ip_address=get_client_ip(request),
             )
         except ValueError as exc:
@@ -143,6 +148,7 @@ class DailyReportSnapshotViewSet(viewsets.ModelViewSet):
             notes=data.get("notes", ""),
             finalize=data.get("finalize", True),
             user=request.user,
+            business=request.user.business,
             ip_address=get_client_ip(request),
         )
         return Response(
@@ -178,9 +184,11 @@ class DailyReportExportPDFView(APIView):
                 {"detail": "Invalid date format. Expected YYYY-MM-DD."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        report = generate_daily_report(target_date)
-        pdf_bytes = render_daily_report_pdf(report)
-        filename = f"Janatha_Hotel_Daily_Report_{target_date.isoformat()}.pdf"
+        biz = request.user.business
+        slug = biz.slug if biz else "hotel-finance"
+        report = generate_daily_report(target_date, business=biz)
+        pdf_bytes = render_daily_report_pdf(report, business=biz)
+        filename = f"{slug}_Daily_Report_{target_date.isoformat()}.pdf"
         resp = HttpResponse(pdf_bytes, content_type="application/pdf")
         resp["Content-Disposition"] = f'attachment; filename="{filename}"'
         return resp
@@ -206,9 +214,11 @@ class DailyReportExportImageView(APIView):
                 {"detail": "Invalid date format. Expected YYYY-MM-DD."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        report = generate_daily_report(target_date)
-        png_bytes = render_daily_report_png(report)
-        filename = f"Janatha_Hotel_Daily_Report_{target_date.isoformat()}.png"
+        biz = request.user.business
+        slug = biz.slug if biz else "hotel-finance"
+        report = generate_daily_report(target_date, business=biz)
+        png_bytes = render_daily_report_png(report, business=biz)
+        filename = f"{slug}_Daily_Report_{target_date.isoformat()}.png"
         resp = HttpResponse(png_bytes, content_type="image/png")
         resp["Content-Disposition"] = f'attachment; filename="{filename}"'
         return resp
@@ -234,12 +244,14 @@ class DailyReportWhatsAppTextView(APIView):
                 {"detail": "Invalid date format. Expected YYYY-MM-DD."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        report = generate_daily_report(target_date)
+        biz = request.user.business
+        slug = biz.slug if biz else "hotel-finance"
+        report = generate_daily_report(target_date, business=biz)
         return Response(
             {
                 "date": target_date,
-                "filename_base": f"Janatha_Hotel_Daily_Report_{target_date.isoformat()}",
-                "text": build_whatsapp_report_text(report),
+                "filename_base": f"{slug}_Daily_Report_{target_date.isoformat()}",
+                "text": build_whatsapp_report_text(report, business=biz),
             },
             status=status.HTTP_200_OK,
         )

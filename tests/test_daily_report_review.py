@@ -174,7 +174,7 @@ class TestDailyFinancialReportReview:
         create_online_income(income_date=day1, income_source_name="Customer UPI Payments", amount=Decimal("5000.00"), user=staff_user)
         create_online_expense(expense_date=day1, category_name="Electricity Bill", amount=Decimal("1500.00"), user=staff_user)
 
-        prev_for_day2 = get_previous_online_closing_balance(day2)
+        prev_for_day2 = get_previous_online_closing_balance(day2, business=staff_user.business)
         assert prev_for_day2["has_previous"] is True
         assert prev_for_day2["previous_date"] == day1
         assert prev_for_day2["previous_closing_balance"] == Decimal("13500.00")
@@ -188,17 +188,17 @@ class TestDailyFinancialReportReview:
         create_online_income(income_date=day2, income_source_name="Customer UPI Payments", amount=Decimal("2000.00"), user=staff_user)
         create_online_expense(expense_date=day2, category_name="Online Supplier Payment", amount=Decimal("4000.00"), user=staff_user)
 
-        rep2 = generate_daily_report(day2)
+        rep2 = generate_daily_report(day2, business=staff_user.business)
         assert rep2["online_payments_section"]["online_net_movement"] == Decimal("-2000.00")
         assert rep2["online_payments_section"]["online_closing_balance"] == Decimal("11500.00")
 
         # Day 3 fetches Day 2 closing balance
-        prev_for_day3 = get_previous_online_closing_balance(day3)
+        prev_for_day3 = get_previous_online_closing_balance(day3, business=staff_user.business)
         assert prev_for_day3["previous_date"] == day2
         assert prev_for_day3["previous_closing_balance"] == Decimal("11500.00")
 
         # Historical range preserves per-day opening & closing balances accurately
-        hist = generate_date_range_report(day1, day2)
+        hist = generate_date_range_report(day1, day2, business=staff_user.business)
         assert hist["daily_reports"][0]["online_opening_balance"] == Decimal("10000.00")
         assert hist["daily_reports"][0]["online_closing_balance"] == Decimal("13500.00")
         assert hist["daily_reports"][1]["online_opening_balance"] == Decimal("13500.00")
@@ -210,21 +210,21 @@ class TestDailyFinancialReportReview:
         create_daily_cash_balance(balance_date=day, physical_cash_balance=Decimal("3500.00"), user=staff_user)
 
         sync_or_finalize_daily_snapshot(target_date=day, finalize=True, user=staff_user)
-        rep_fresh = generate_daily_report(day)
+        rep_fresh = generate_daily_report(day, business=staff_user.business)
         assert rep_fresh["snapshot"]["is_finalized"] is True
         assert rep_fresh["snapshot"]["is_stale"] is False
         assert rep_fresh["snapshot"]["reconciled_with_live_data"] is True
 
         # Modify expense after finalization -> snapshot flagged stale while live totals update immediately
         update_cash_expense(expense=exp, validated_data={"amount": Decimal("2000.00")}, user=staff_user)
-        rep_stale = generate_daily_report(day)
+        rep_stale = generate_daily_report(day, business=staff_user.business)
         assert rep_stale["cash_section"]["total_cash_expense"] == Decimal("2000.00")
         assert rep_stale["snapshot"]["is_stale"] is True
         assert rep_stale["snapshot"]["reconciled_with_live_data"] is False
 
         # Re-sync snapshot -> reconciled again
         sync_or_finalize_daily_snapshot(target_date=day, finalize=True, user=staff_user)
-        rep_resynced = generate_daily_report(day)
+        rep_resynced = generate_daily_report(day, business=staff_user.business)
         assert rep_resynced["snapshot"]["is_stale"] is False
         assert rep_resynced["snapshot"]["reconciled_with_live_data"] is True
 
@@ -305,7 +305,12 @@ class TestDailyFinancialReportReview:
 
         # Even over a 30-day range with include_empty_days=True, query count stays constant (6 bulk queries)
         with django_assert_max_num_queries(8):
-            report = generate_date_range_report(date(2026, 11, 1), date(2026, 11, 30), include_empty_days=True)
+            report = generate_date_range_report(
+                date(2026, 11, 1),
+                date(2026, 11, 30),
+                include_empty_days=True,
+                business=staff_user.business,
+            )
 
         assert report["days_count"] == 30
         assert report["period_totals"]["total_cash_expense"] == Decimal("2500.00")

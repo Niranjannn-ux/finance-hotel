@@ -187,10 +187,11 @@ CORS_ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 
-# Hotel & Thermal Printer Defaults
-HOTEL_NAME = os.getenv("HOTEL_NAME", "Janatha Hotel")
-HOTEL_ADDRESS = os.getenv("HOTEL_ADDRESS", "Main Road, City Center")
-HOTEL_PHONE = os.getenv("HOTEL_PHONE", "+91 98765 43210")
+# Platform & Default Branding
+PLATFORM_NAME = os.getenv("PLATFORM_NAME", "HotelFinance")
+HOTEL_NAME = os.getenv("HOTEL_NAME", "HotelFinance")
+HOTEL_ADDRESS = os.getenv("HOTEL_ADDRESS", "")
+HOTEL_PHONE = os.getenv("HOTEL_PHONE", "")
 THERMAL_PRINTER_WIDTH = int(os.getenv("THERMAL_PRINTER_WIDTH", "32"))
 THERMAL_PRINTER_CURRENCY_ASCII = os.getenv("THERMAL_PRINTER_CURRENCY_ASCII", "Rs.")
 

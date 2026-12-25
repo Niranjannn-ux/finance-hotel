@@ -26,7 +26,7 @@ class IncomeCategoryViewSet(viewsets.ModelViewSet):
     ordering = ["name"]
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(business=self.request.user.business)
         active_only = self.request.query_params.get("active_only")
         if active_only and active_only.lower() in ("true", "1", "yes"):
             qs = qs.filter(is_active=True)
@@ -39,6 +39,7 @@ class IncomeCategoryViewSet(viewsets.ModelViewSet):
             name=serializer.validated_data["name"],
             description=serializer.validated_data.get("description", ""),
             user=request.user,
+            business=request.user.business,
             ip_address=get_client_ip(request),
         )
         return Response(self.get_serializer(category).data, status=status.HTTP_201_CREATED)

@@ -16,29 +16,47 @@ from apps.thermal_printing.receipt_formatter import format_indian_amount
 from apps.thermal_printing.services import get_active_printer_config
 
 
-def _get_hotel_branding() -> tuple[str, str, str]:
-    try:
-        cfg = get_active_printer_config()
-        return (
-            cfg.hotel_name or getattr(settings, "HOTEL_NAME", "Janatha Hotel"),
-            cfg.hotel_address or getattr(settings, "HOTEL_ADDRESS", ""),
-            cfg.hotel_phone or getattr(settings, "HOTEL_PHONE", ""),
-        )
-    except Exception:
-        return (
-            getattr(settings, "HOTEL_NAME", "Janatha Hotel"),
-            getattr(settings, "HOTEL_ADDRESS", ""),
-            getattr(settings, "HOTEL_PHONE", ""),
-        )
+def _get_hotel_branding(business=None) -> tuple[str, str, str, Path | None]:
+    """Resolve branding (name, address, phone, optional local PNG logo path) strictly for `business`."""
+    logo_path: Path | None = None
+    if business is not None:
+        if business.logo:
+            try:
+                p = Path(business.logo.path)
+                if p.exists():
+                    logo_path = p
+            except (ValueError, NotImplementedError):
+                pass
+        if logo_path is None and business.static_logo_path:
+            p = Path(settings.BASE_DIR) / "static" / business.static_logo_path
+            if p.exists():
+                logo_path = p
+        try:
+            cfg = get_active_printer_config(business=business)
+            return (
+                cfg.hotel_name or business.name,
+                cfg.hotel_address or business.address,
+                cfg.hotel_phone or business.phone,
+                logo_path,
+            )
+        except Exception:
+            return (business.name, business.address, business.phone, logo_path)
+
+    return (
+        getattr(settings, "PLATFORM_NAME", "HotelFinance"),
+        getattr(settings, "HOTEL_ADDRESS", ""),
+        getattr(settings, "HOTEL_PHONE", ""),
+        None,
+    )
 
 
 def _format_date_label(report_date) -> str:
     return report_date.strftime("%d-%m-%Y") if hasattr(report_date, "strftime") else str(report_date)
 
 
-def build_whatsapp_report_text(report: dict) -> str:
+def build_whatsapp_report_text(report: dict, *, business=None) -> str:
     """Format the consolidated Daily Financial Report for clean WhatsApp sharing."""
-    hotel_name, hotel_address, hotel_phone = _get_hotel_branding()
+    hotel_name, hotel_address, hotel_phone, _ = _get_hotel_branding(business=business)
     cash = report["cash_section"]
     online = report["online_payments_section"]
     summary = report["final_summary"]
@@ -98,9 +116,9 @@ def build_whatsapp_report_text(report: dict) -> str:
     return "\n".join(lines)
 
 
-def render_daily_report_pdf(report: dict) -> bytes:
+def render_daily_report_pdf(report: dict, *, business=None) -> bytes:
     """Render a clean, vector A4 PDF Daily Financial Report using ReportLab."""
-    hotel_name, hotel_address, hotel_phone = _get_hotel_branding()
+    hotel_name, hotel_address, hotel_phone, logo_icon_path = _get_hotel_branding(business=business)
     cash = report["cash_section"]
     online = report["online_payments_section"]
     summary = report["final_summary"]
@@ -164,8 +182,7 @@ def render_daily_report_pdf(report: dict) -> bytes:
 
     story = []
 
-    # Header banner table (with official Janatha Hotel logo if present)
-    logo_icon_path = Path(settings.BASE_DIR) / "static" / "img" / "janatha-hotel-icon.png"
+    # Header banner table (with business logo if configured)
     header_lines = [Paragraph(hotel_name.upper(), title_style)]
     meta_parts = [p for p in [hotel_address, f"Ph: {hotel_phone}" if hotel_phone else ""] if p]
     if meta_parts:
@@ -174,7 +191,7 @@ def render_daily_report_pdf(report: dict) -> bytes:
         Paragraph(f"<b>DAILY FINANCIAL REPORT</b> &nbsp;•&nbsp; Date: {date_label}", sub_style)
     )
 
-    if logo_icon_path.exists():
+    if logo_icon_path and logo_icon_path.exists():
         rl_logo = RLImage(str(logo_icon_path), width=18 * mm, height=18 * mm)
         banner = Table([[rl_logo, header_lines, ""]], colWidths=[24 * mm, 130 * mm, 24 * mm])
     else:
@@ -355,9 +372,9 @@ def _load_pil_font(size: int, bold: bool = False):
     return ImageFont.load_default(size=size)
 
 
-def render_daily_report_png(report: dict) -> bytes:
+def render_daily_report_png(report: dict, *, business=None) -> bytes:
     """Render a crisp, high-resolution PNG report image designed for WhatsApp sharing."""
-    hotel_name, hotel_address, hotel_phone = _get_hotel_branding()
+    hotel_name, hotel_address, hotel_phone, logo_icon_path = _get_hotel_branding(business=business)
     cash = report["cash_section"]
     online = report["online_payments_section"]
     summary = report["final_summary"]
@@ -416,11 +433,10 @@ def render_daily_report_png(report: dict) -> bytes:
         tw = bbox[2] - bbox[0]
         draw.text(((width - tw) // 2, y), text, font=font, fill=fill)
 
-    # Top Navy Banner with official Janatha Hotel circular emblem
+    # Top Navy Banner with business logo if configured
     draw.rectangle([(0, 0), (width, 142)], fill=navy)
     draw.rectangle([(0, 142), (width, 148)], fill=gold)
-    logo_icon_path = Path(settings.BASE_DIR) / "static" / "img" / "janatha-hotel-icon.png"
-    if logo_icon_path.exists():
+    if logo_icon_path and logo_icon_path.exists():
         try:
             logo_im = Image.open(logo_icon_path).convert("RGBA")
             logo_im.thumbnail((96, 96), Image.Resampling.LANCZOS)

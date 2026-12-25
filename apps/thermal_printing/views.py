@@ -45,7 +45,7 @@ class ReceiptPreviewView(APIView):
         else:
             target_date = timezone.localdate()
 
-        data = preview_daily_receipt(target_date)
+        data = preview_daily_receipt(target_date, business=request.user.business)
         return Response(data, status=status.HTTP_200_OK)
 
 
@@ -66,6 +66,7 @@ class PrintDailyReportView(APIView):
             target_date=target_date,
             force_test_mode=force_test,
             user=request.user,
+            business=request.user.business,
             ip_address=get_client_ip(request),
         )
         http_status = (
@@ -93,6 +94,7 @@ class TestPrintView(APIView):
             target_date=None,
             force_test_mode=force_test,
             user=request.user,
+            business=request.user.business,
             ip_address=get_client_ip(request),
         )
         http_status = (
@@ -110,7 +112,7 @@ class PrinterConfigurationView(APIView):
     serializer_class = PrinterConfigurationSerializer
 
     def get(self, request):
-        cfg = get_active_printer_config()
+        cfg = get_active_printer_config(business=request.user.business)
         return Response(PrinterConfigurationSerializer(cfg).data, status=status.HTTP_200_OK)
 
     def put(self, request):
@@ -120,7 +122,7 @@ class PrinterConfigurationView(APIView):
         return self._update(request, partial=True)
 
     def _update(self, request, *, partial: bool):
-        cfg = get_active_printer_config()
+        cfg = get_active_printer_config(business=request.user.business)
         previous = PrinterConfigurationSerializer(cfg).data
         serializer = PrinterConfigurationSerializer(cfg, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
@@ -130,6 +132,7 @@ class PrinterConfigurationView(APIView):
             object_id=updated.pk,
             action=AuditAction.UPDATE,
             user=request.user,
+            business=request.user.business,
             previous_data=previous,
             new_data=PrinterConfigurationSerializer(updated).data,
             ip_address=get_client_ip(request),
@@ -142,3 +145,6 @@ class PrintJobViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = PrintJobSerializer
     permission_classes = [IsStaffOrAdmin]
     pagination_class = StandardResultsSetPagination
+
+    def get_queryset(self):
+        return super().get_queryset().filter(business=self.request.user.business)

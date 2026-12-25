@@ -1,4 +1,4 @@
-"""ESC/POS payload builder and adaptable printer driver service."""
+"""ESC/POS payload builder and adaptable printer driver service (tenant-scoped)."""
 import base64
 from datetime import date as date_cls
 from django.conf import settings
@@ -17,16 +17,20 @@ from .models import (
 from .receipt_formatter import format_daily_report_receipt, format_test_receipt
 
 
-def get_active_printer_config() -> PrinterConfiguration:
-    """Return the active PrinterConfiguration or initialize a default Preview-mode record."""
-    config = PrinterConfiguration.objects.filter(is_active=True).first()
+def get_active_printer_config(*, business=None) -> PrinterConfiguration:
+    """Return the active PrinterConfiguration for `business` or initialize a Preview-mode record."""
+    qs = PrinterConfiguration.objects.filter(is_active=True)
+    if business is not None:
+        qs = qs.filter(business=business)
+    config = qs.first()
     if config:
         return config
     return PrinterConfiguration.objects.create(
+        business=business,
         name="Default 58mm Thermal Printer",
-        hotel_name=getattr(settings, "HOTEL_NAME", "Janatha Hotel"),
-        hotel_address=getattr(settings, "HOTEL_ADDRESS", ""),
-        hotel_phone=getattr(settings, "HOTEL_PHONE", ""),
+        hotel_name=business.name if business else getattr(settings, "PLATFORM_NAME", "HotelFinance"),
+        hotel_address=business.address if business else "",
+        hotel_phone=business.phone if business else "",
         connection_type=PrinterConnectionType.PREVIEW,
         paper_width_chars=getattr(settings, "THERMAL_PRINTER_WIDTH", 32),
         currency_symbol=getattr(settings, "THERMAL_PRINTER_CURRENCY_ASCII", "Rs."),
@@ -35,10 +39,7 @@ def get_active_printer_config() -> PrinterConfiguration:
 
 
 def build_escpos_bytes(lines: list[str], *, title: str = "") -> bytes:
-    """
-    Generate genuine ESC/POS byte stream using python-escpos Dummy printer.
-    Suitable for 58mm thermal printers (Font A, 32-col layout, auto paper cut).
-    """
+    """Generate genuine ESC/POS byte stream using python-escpos Dummy printer."""
     printer = Dummy()
     printer.set(align="left", font="a", bold=False, width=1, height=1)
     for idx, line in enumerate(lines):
@@ -57,7 +58,6 @@ def build_escpos_bytes(lines: list[str], *, title: str = "") -> bytes:
 
 
 def _open_hardware_printer(config: PrinterConfiguration):
-    """Instantiate the configured python-escpos hardware backend."""
     conn = config.connection_type
     if conn == PrinterConnectionType.NETWORK:
         if not config.network_host:
@@ -80,10 +80,15 @@ def _open_hardware_printer(config: PrinterConfiguration):
     return None
 
 
-def preview_daily_receipt(target_date: date_cls, config: PrinterConfiguration | None = None) -> dict:
-    """Generate both Unicode (₹) preview and ESC/POS ASCII receipt payload without printing."""
-    cfg = config or get_active_printer_config()
-    report = generate_daily_report(target_date)
+def preview_daily_receipt(
+    target_date: date_cls,
+    config: PrinterConfiguration | None = None,
+    *,
+    business=None,
+) -> dict:
+    """Generate Unicode (₹) preview and ESC/POS ASCII payload for `business` without printing."""
+    cfg = config or get_active_printer_config(business=business)
+    report = generate_daily_report(target_date, business=business)
 
     preview_currency = "₹" if cfg.use_unicode_rupee_in_preview else cfg.currency_symbol
     preview_lines = format_daily_report_receipt(
@@ -125,13 +130,11 @@ def execute_print_job(
     target_date: date_cls | None = None,
     force_test_mode: bool = False,
     user=None,
+    business=None,
     ip_address: str | None = None,
 ) -> tuple[PrintJob, dict]:
-    """
-    Dispatch a receipt print job to the configured printer or safely execute in Preview/Test mode.
-    Always records a PrintJob and an AuditLog entry.
-    """
-    cfg = get_active_printer_config()
+    biz = business if business is not None else getattr(user, "business", None)
+    cfg = get_active_printer_config(business=biz)
     effective_conn = (
         PrinterConnectionType.PREVIEW if force_test_mode else cfg.connection_type
     )
@@ -153,7 +156,7 @@ def execute_print_job(
     else:
         if target_date is None:
             raise ValueError("target_date is required for daily report printing.")
-        report = generate_daily_report(target_date)
+        report = generate_daily_report(target_date, business=biz)
         preview_currency = "₹" if cfg.use_unicode_rupee_in_preview else cfg.currency_symbol
         preview_lines = format_daily_report_receipt(
             report=report,
@@ -189,6 +192,7 @@ def execute_print_job(
             error_message = str(exc)
 
     job = PrintJob.objects.create(
+        business=biz,
         report_date=target_date,
         job_type=job_type,
         connection_type=effective_conn,
@@ -202,6 +206,7 @@ def execute_print_job(
         object_id=job.pk,
         action=AuditAction.PRINT,
         user=user,
+        business=biz,
         new_data={
             "job_type": job_type,
             "report_date": target_date,

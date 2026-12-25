@@ -1,4 +1,4 @@
-"""Services for creating, reusing, updating, and deactivating expense categories."""
+"""Services for creating, reusing, updating, and deactivating tenant-scoped expense categories."""
 from django.db import transaction
 from apps.audit_logs.models import AuditAction
 from apps.audit_logs.services import record_audit_log
@@ -11,11 +11,16 @@ def normalize_category_name(name: str) -> str:
 
 def _snapshot(cat: ExpenseCategory) -> dict:
     return {
+        "business_id": cat.business_id,
         "name": cat.name,
         "category_type": cat.category_type,
         "description": cat.description,
         "is_active": cat.is_active,
     }
+
+
+def _resolve_business(business, user):
+    return business if business is not None else getattr(user, "business", None)
 
 
 @transaction.atomic
@@ -25,18 +30,15 @@ def get_or_create_expense_category(
     category_type: str = ExpenseCategoryType.BOTH,
     description: str = "",
     user=None,
+    business=None,
     ip_address: str | None = None,
 ) -> tuple[ExpenseCategory, bool]:
-    """
-    Case-insensitively retrieve an existing ExpenseCategory or create a new one.
-    If an existing category was limited to CASH and is reused for ONLINE (or vice versa),
-    promotes its category_type to BOTH so it remains reusable without duplicating names.
-    """
     cleaned = normalize_category_name(name)
     if not cleaned:
         raise ValueError("Expense category name cannot be empty.")
 
-    existing = ExpenseCategory.objects.filter(name__iexact=cleaned).first()
+    biz = _resolve_business(business, user)
+    existing = ExpenseCategory.objects.filter(business=biz, name__iexact=cleaned).first()
     if existing:
         updated_fields = []
         previous = _snapshot(existing)
@@ -61,6 +63,7 @@ def get_or_create_expense_category(
                 object_id=existing.pk,
                 action=AuditAction.UPDATE,
                 user=user,
+                business=biz,
                 previous_data=previous,
                 new_data=_snapshot(existing),
                 reason="Auto-promoted or reactivated reusable category",
@@ -69,6 +72,7 @@ def get_or_create_expense_category(
         return existing, False
 
     category = ExpenseCategory.objects.create(
+        business=biz,
         name=cleaned,
         category_type=category_type,
         description=description,
@@ -80,6 +84,7 @@ def get_or_create_expense_category(
         object_id=category.pk,
         action=AuditAction.CREATE,
         user=user,
+        business=biz,
         new_data=_snapshot(category),
         ip_address=ip_address,
     )
@@ -91,6 +96,7 @@ def update_expense_category(
     *, category: ExpenseCategory, validated_data: dict, user=None, ip_address: str | None = None
 ) -> ExpenseCategory:
     previous = _snapshot(category)
+    validated_data.pop("business", None)
     for field, value in validated_data.items():
         setattr(category, field, value)
     category.updated_by = user
@@ -100,6 +106,7 @@ def update_expense_category(
         object_id=category.pk,
         action=AuditAction.UPDATE,
         user=user,
+        business=category.business,
         previous_data=previous,
         new_data=_snapshot(category),
         ip_address=ip_address,
@@ -120,6 +127,7 @@ def deactivate_expense_category(
         object_id=category.pk,
         action=AuditAction.CANCEL,
         user=user,
+        business=category.business,
         previous_data=previous,
         new_data=_snapshot(category),
         reason="Expense category deactivated",

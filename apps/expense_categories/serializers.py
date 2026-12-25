@@ -38,7 +38,9 @@ class ExpenseCategorySerializer(serializers.ModelSerializer):
         cleaned = normalize_category_name(value)
         if not cleaned:
             raise serializers.ValidationError("Category name cannot be empty.")
-        qs = ExpenseCategory.objects.filter(name__iexact=cleaned)
+        request = self.context.get("request")
+        business = getattr(getattr(request, "user", None), "business", None)
+        qs = ExpenseCategory.objects.filter(business=business, name__iexact=cleaned)
         if self.instance is not None:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():

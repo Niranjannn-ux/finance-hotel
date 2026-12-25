@@ -42,6 +42,68 @@ class TestAuthenticationAndPermissions:
         )
         assert refresh_resp.status_code == 401
 
+    def test_public_signup_creates_isolated_business_and_admin_jwt(self, api_client, admin_user):
+        # Mismatched passwords rejected
+        bad = api_client.post(
+            "/api/v1/accounts/register/",
+            {
+                "business_name": "Sunrise Cafe",
+                "username": "sunrise_owner",
+                "first_name": "Ravi",
+                "password": "StrongPassword!123",
+                "confirm_password": "DifferentPassword!123",
+            },
+            format="json",
+        )
+        assert bad.status_code == 400
+
+        # Valid registration creates a brand new Business workspace + ADMIN owner + starter categories
+        ok = api_client.post(
+            "/api/v1/accounts/register/",
+            {
+                "business_name": "Sunrise Cafe",
+                "business_address": "MG Road, Bengaluru",
+                "business_phone": "+91 98000 12345",
+                "username": "sunrise_owner",
+                "first_name": "Ravi",
+                "last_name": "Kumar",
+                "email": "ravi@sunrisecafe.test",
+                "password": "StrongPassword!123",
+                "confirm_password": "StrongPassword!123",
+            },
+            format="json",
+        )
+        assert ok.status_code == 201
+        assert ok.data["user"]["role"] == "ADMIN"
+        assert ok.data["user"]["business"]["name"] == "Sunrise Cafe"
+        assert "access" in ok.data and "refresh" in ok.data
+
+        # Newly registered business owner sees ONLY their own workspace users (never Janatha Hotel's admin_user)
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {ok.data['access']}")
+        me = api_client.get("/api/v1/accounts/me/")
+        assert me.status_code == 200
+        assert me.data["business"]["name"] == "Sunrise Cafe"
+
+        users_resp = api_client.get("/api/v1/accounts/users/")
+        assert users_resp.status_code == 200
+        usernames = [u["username"] for u in users_resp.data["results"]]
+        assert usernames == ["sunrise_owner"]
+        assert "hotel_admin" not in usernames
+
+        # Starter categories were seeded for the new business
+        cats_resp = api_client.get("/api/v1/expense-categories/")
+        assert cats_resp.status_code == 200
+        assert cats_resp.data["count"] >= 5
+
+        # Owner can update their own business profile
+        biz_patch = api_client.patch(
+            "/api/v1/accounts/business/",
+            {"name": "Sunrise Bistro", "phone": "+91 98000 99999"},
+            format="json",
+        )
+        assert biz_patch.status_code == 200
+        assert biz_patch.data["name"] == "Sunrise Bistro"
+
     def test_role_based_permissions(self, staff_client, admin_client):
         # Staff cannot access user management or audit logs
         assert staff_client.get("/api/v1/accounts/users/").status_code == 403
@@ -233,3 +295,117 @@ class TestEndToEndFinancialAPIs:
         # 9. OpenAPI schema endpoint works cleanly
         schema_resp = staff_client.get("/api/schema/")
         assert schema_resp.status_code == 200
+
+
+@pytest.mark.django_db
+class TestMultiBusinessIsolation:
+    def test_public_pages_are_neutral_and_hide_tenant_branding(self, api_client):
+        for path in ("/", "/login/", "/signup/"):
+            resp = api_client.get(path)
+            assert resp.status_code == 200
+            html = resp.content.decode("utf-8").lower()
+            assert "janatha" not in html
+
+    def test_tenant_branding_and_complete_data_isolation(
+        self, admin_client, other_admin_client
+    ):
+        target_day = "2026-12-25"
+
+        # 1. Branding per authenticated user
+        me_a = admin_client.get("/api/v1/accounts/me/")
+        me_b = other_admin_client.get("/api/v1/accounts/me/")
+        assert me_a.data["business"]["name"] == "Janatha Hotel"
+        assert "janatha-hotel-icon.png" in me_a.data["business"]["logo_url"]
+        assert me_b.data["business"]["name"] == "Spice Garden Restaurant"
+        assert "janatha" not in me_b.data["business"]["logo_url"].lower()
+
+        # 2. Both businesses independently record same category & same-date balances
+        exp_a = admin_client.post(
+            "/api/v1/cash/expenses/",
+            {"date": target_day, "category_name": "Chicken", "amount": "6000.00"},
+            format="json",
+        )
+        assert exp_a.status_code == 201
+        cat_a_id = exp_a.data["category"]
+
+        exp_b = other_admin_client.post(
+            "/api/v1/cash/expenses/",
+            {"date": target_day, "category_name": "Chicken", "amount": "1500.00"},
+            format="json",
+        )
+        assert exp_b.status_code == 201
+        assert exp_b.data["category"] != cat_a_id
+
+        # Cross-tenant category ID injection blocked
+        cross_cat = other_admin_client.post(
+            "/api/v1/cash/expenses/",
+            {"date": target_day, "category": cat_a_id, "amount": "100.00"},
+            format="json",
+        )
+        assert cross_cat.status_code == 400
+
+        # Same-date cash & online balances allowed independently for each business
+        assert (
+            admin_client.post(
+                "/api/v1/cash/balances/",
+                {"date": target_day, "physical_cash_balance": "4000.00"},
+                format="json",
+            ).status_code
+            == 201
+        )
+        assert (
+            other_admin_client.post(
+                "/api/v1/cash/balances/",
+                {"date": target_day, "physical_cash_balance": "2500.00"},
+                format="json",
+            ).status_code
+            == 201
+        )
+        assert (
+            admin_client.post(
+                "/api/v1/online-payments/income/",
+                {"date": target_day, "income_source_name": "UPI", "amount": "10000.00"},
+                format="json",
+            ).status_code
+            == 201
+        )
+        assert (
+            other_admin_client.post(
+                "/api/v1/online-payments/income/",
+                {"date": target_day, "income_source_name": "UPI", "amount": "3000.00"},
+                format="json",
+            ).status_code
+            == 201
+        )
+
+        # 3. Daily reports, dashboards, lists, and direct detail access are strictly isolated
+        rep_a = admin_client.get(f"/api/v1/daily-reports/daily/?date={target_day}").data
+        rep_b = other_admin_client.get(f"/api/v1/daily-reports/daily/?date={target_day}").data
+        assert Decimal(rep_a["cash_section"]["total_cash_expense"]) == Decimal("6000.00")
+        assert Decimal(rep_a["final_summary"]["total_business"]) == Decimal("20000.00")
+        assert Decimal(rep_b["cash_section"]["total_cash_expense"]) == Decimal("1500.00")
+        assert Decimal(rep_b["final_summary"]["total_business"]) == Decimal("7000.00")
+
+        # Business B cannot read or modify Business A's expense by ID
+        assert other_admin_client.get(f"/api/v1/cash/expenses/{exp_a.data['id']}/").status_code == 404
+        assert (
+            other_admin_client.patch(
+                f"/api/v1/cash/expenses/{exp_a.data['id']}/",
+                {"amount": "1.00"},
+                format="json",
+            ).status_code
+            == 404
+        )
+
+        # 4. Thermal receipt & WhatsApp exports reflect each business's own branding only
+        wa_b = other_admin_client.get(
+            f"/api/v1/daily-reports/export/whatsapp-text/?date={target_day}"
+        ).data["text"]
+        assert "SPICE GARDEN RESTAURANT" in wa_b
+        assert "JANATHA" not in wa_b.upper()
+
+        pr_b = other_admin_client.get(
+            f"/api/v1/printing/preview/?date={target_day}"
+        ).data["preview_text"]
+        assert "SPICE GARDEN RESTAURANT" in pr_b
+        assert "JANATHA" not in pr_b.upper()

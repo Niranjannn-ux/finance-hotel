@@ -68,7 +68,7 @@ class TestFinancialCalculations:
             user=staff_user,
         )
 
-        summary = calculate_daily_cash_summary(day)
+        summary = calculate_daily_cash_summary(day, business=staff_user.business)
         assert summary["total_cash_expense"] == Decimal("12000.00")
         assert summary["physical_cash_balance"] == Decimal("8000.00")
         assert summary["is_cash_balance_entered"] is True
@@ -132,7 +132,7 @@ class TestFinancialCalculations:
             user=staff_user,
         )
 
-        report = generate_daily_report(day)
+        report = generate_daily_report(day, business=staff_user.business)
         cash = report["cash_section"]
         online = report["online_payments_section"]
         summary = report["final_summary"]
@@ -170,7 +170,7 @@ class TestFinancialCalculations:
             user=staff_user,
         )
 
-        online = calculate_daily_online_summary(day)
+        online = calculate_daily_online_summary(day, business=staff_user.business)
         assert online["is_opening_balance_set"] is False
         assert online["online_opening_balance"] == Decimal("0.00")
         assert "assumed 0.00" in online["opening_balance_assumption"]
@@ -252,7 +252,7 @@ class TestFinancialCalculations:
         )
         cancel_online_income(income=inc, reason="Duplicate entry", user=staff_user)
 
-        report = generate_daily_report(day)
+        report = generate_daily_report(day, business=staff_user.business)
         assert report["cash_section"]["total_cash_expense"] == Decimal("2500.00")
         assert report["online_payments_section"]["total_online_income"] == Decimal("0.00")
 
@@ -306,7 +306,7 @@ class TestFinancialCalculations:
             user=staff_user,
         )
 
-        range_report = generate_date_range_report(day1, day2)
+        range_report = generate_date_range_report(day1, day2, business=staff_user.business)
         assert range_report["days_count"] == 2
         assert range_report["period_totals"]["total_cash_expense"] == Decimal("2500.00")
         assert range_report["period_totals"]["total_online_income"] == Decimal("5000.00")
@@ -316,7 +316,9 @@ class TestFinancialCalculations:
         assert range_report["latest_balances"]["online_closing_balance"] == Decimal("15000.00")
         assert range_report["latest_balances"]["total_balance"] == Decimal("6500.00")
 
-        dashboard = get_dashboard_overview(target_date=day2, history_days=7, year=2026, month=12)
+        dashboard = get_dashboard_overview(
+            target_date=day2, history_days=7, year=2026, month=12, business=staff_user.business
+        )
         assert dashboard["today"]["total_balance"] == Decimal("6500.00")
         assert dashboard["monthly_summary"]["active_days"] == 2
         assert dashboard["expense_breakdown"][0]["category_name"] == "Chicken"

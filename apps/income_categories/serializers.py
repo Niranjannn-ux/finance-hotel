@@ -33,7 +33,9 @@ class IncomeCategorySerializer(serializers.ModelSerializer):
         cleaned = normalize_income_source_name(value)
         if not cleaned:
             raise serializers.ValidationError("Income source name cannot be empty.")
-        qs = IncomeCategory.objects.filter(name__iexact=cleaned)
+        request = self.context.get("request")
+        business = getattr(getattr(request, "user", None), "business", None)
+        qs = IncomeCategory.objects.filter(business=business, name__iexact=cleaned)
         if self.instance is not None:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():

@@ -56,6 +56,7 @@ class DashboardOverviewView(APIView):
             history_days=days,
             year=year,
             month=month,
+            business=request.user.business,
         )
         return Response(data, status=status.HTTP_200_OK)
 
@@ -77,7 +78,10 @@ class MonthlySummaryView(APIView):
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response(get_monthly_summary(year, month), status=status.HTTP_200_OK)
+        return Response(
+            get_monthly_summary(year, month, business=request.user.business),
+            status=status.HTTP_200_OK,
+        )
 
 
 class BreakdownsView(APIView):
@@ -109,8 +113,12 @@ class BreakdownsView(APIView):
             {
                 "start_date": start_date,
                 "end_date": end_date,
-                "expense_breakdown": get_expense_breakdown(start_date, end_date),
-                "income_breakdown": get_income_breakdown(start_date, end_date),
+                "expense_breakdown": get_expense_breakdown(
+                    start_date, end_date, business=request.user.business
+                ),
+                "income_breakdown": get_income_breakdown(
+                    start_date, end_date, business=request.user.business
+                ),
             },
             status=status.HTTP_200_OK,
         )

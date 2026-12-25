@@ -1,4 +1,4 @@
-"""Service layer for writing immutable audit log entries."""
+"""Service layer for writing tenant-scoped immutable audit log entries."""
 from typing import Any
 from apps.core.utils import serialize_for_audit
 from .models import AuditLog
@@ -10,18 +10,22 @@ def record_audit_log(
     object_id: Any,
     action: str,
     user=None,
+    business=None,
     previous_data: dict | None = None,
     new_data: dict | None = None,
     reason: str = "",
     ip_address: str | None = None,
 ) -> AuditLog:
-    """Create an AuditLog record with safely serialized before/after snapshots."""
+    """Create an AuditLog record scoped to the actor's business with safely serialized snapshots."""
     username_snapshot = ""
     actor = user if (user is not None and getattr(user, "is_authenticated", False)) else None
     if actor is not None:
         username_snapshot = actor.username
+        if business is None:
+            business = getattr(actor, "business", None)
 
     return AuditLog.objects.create(
+        business=business,
         model_name=model_name,
         object_id=str(object_id),
         action=action,

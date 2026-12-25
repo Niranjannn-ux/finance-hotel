@@ -24,6 +24,14 @@ class PrintJobStatus(models.TextChoices):
 
 
 class PrinterConfiguration(AuditTrackedModel):
+    business = models.ForeignKey(
+        "accounts.Business",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="printer_configurations",
+        db_index=True,
+    )
     name = models.CharField(max_length=100, default="Default 58mm Thermal Printer")
     hotel_name = models.CharField(max_length=120, default="")
     hotel_address = models.CharField(max_length=200, blank=True, default="")
@@ -68,11 +76,14 @@ class PrinterConfiguration(AuditTrackedModel):
 
     def save(self, *args, **kwargs):
         if not self.hotel_name:
-            self.hotel_name = getattr(settings, "HOTEL_NAME", "Janatha Hotel")
-        if not self.hotel_address:
-            self.hotel_address = getattr(settings, "HOTEL_ADDRESS", "")
-        if not self.hotel_phone:
-            self.hotel_phone = getattr(settings, "HOTEL_PHONE", "")
+            if self.business_id:
+                self.hotel_name = self.business.name
+            else:
+                self.hotel_name = getattr(settings, "PLATFORM_NAME", "HotelFinance")
+        if not self.hotel_address and self.business_id:
+            self.hotel_address = self.business.address
+        if not self.hotel_phone and self.business_id:
+            self.hotel_phone = self.business.phone
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -80,6 +91,14 @@ class PrinterConfiguration(AuditTrackedModel):
 
 
 class PrintJob(TimeStampedModel):
+    business = models.ForeignKey(
+        "accounts.Business",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="print_jobs",
+        db_index=True,
+    )
     report_date = models.DateField(null=True, blank=True, db_index=True)
     job_type = models.CharField(
         max_length=20,

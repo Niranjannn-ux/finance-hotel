@@ -77,6 +77,16 @@ class CashExpenseSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"category": f"Expense category '{category.name}' is inactive."}
             )
+        request = self.context.get("request")
+        if (
+            category is not None
+            and request is not None
+            and getattr(request.user, "business_id", None)
+            and category.business_id != request.user.business_id
+        ):
+            raise serializers.ValidationError(
+                {"category": "Selected expense category does not belong to your business."}
+            )
         return attrs
 
 

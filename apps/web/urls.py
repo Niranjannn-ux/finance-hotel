@@ -7,16 +7,20 @@ from .views import (
     ExpenseCategoriesPageView,
     HistoricalReportsPageView,
     IncomeCategoriesPageView,
+    LandingPageView,
     LoginPageView,
     OnlineExpensesPageView,
     OnlineIncomePageView,
+    SignupPageView,
     ThermalPrintingPageView,
     UsersPageView,
 )
 
 urlpatterns = [
-    path("", DashboardPageView.as_view(), name="page-dashboard"),
+    path("", LandingPageView.as_view(), name="page-landing"),
+    path("dashboard/", DashboardPageView.as_view(), name="page-dashboard"),
     path("login/", LoginPageView.as_view(), name="page-login"),
+    path("signup/", SignupPageView.as_view(), name="page-signup"),
     path("cash/", CashExpensesPageView.as_view(), name="page-cash"),
     path("online/expenses/", OnlineExpensesPageView.as_view(), name="page-online-expenses"),
     path("online/income/", OnlineIncomePageView.as_view(), name="page-online-income"),

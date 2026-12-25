@@ -23,10 +23,48 @@ window.HotelAuth = (function () {
     }
   }
 
+  const DEFAULT_LOGO_URL = "/static/img/platform-logo.svg";
+
+  function applyBusinessBranding(business) {
+    if (!business) return;
+    const bizName = business.name || "HotelFinance";
+    const logoUrl = business.logo_url || DEFAULT_LOGO_URL;
+
+    const brandNameEl = document.getElementById("hf-brand-name");
+    if (brandNameEl) brandNameEl.textContent = bizName;
+
+    const brandLogoEl = document.getElementById("hf-brand-logo");
+    if (brandLogoEl) {
+      brandLogoEl.src = logoUrl;
+      brandLogoEl.alt = `${bizName} Logo`;
+    }
+
+    const topbarLogoEl = document.getElementById("hf-topbar-logo");
+    if (topbarLogoEl) {
+      topbarLogoEl.src = logoUrl;
+      topbarLogoEl.alt = bizName;
+    }
+
+    const faviconEl = document.getElementById("hf-favicon");
+    if (faviconEl) {
+      faviconEl.href = logoUrl;
+      faviconEl.type = logoUrl.endsWith(".svg") ? "image/svg+xml" : "image/png";
+    }
+
+    const pageTitle = document.body ? document.body.dataset.pageTitle : "";
+    if (pageTitle) {
+      document.title = `${pageTitle} | ${bizName}`;
+    }
+  }
+
   function applyUserUI(user) {
     const displayName = user.full_name || user.username;
     const roleLabel = user.role_display || user.role;
     const badgeClass = `badge ${user.role === "ADMIN" ? "text-bg-primary" : "text-bg-secondary"}`;
+
+    if (user.business) {
+      applyBusinessBranding(user.business);
+    }
 
     const nameEl = document.getElementById("hf-user-name");
     const roleEl = document.getElementById("hf-user-role");
@@ -69,6 +107,11 @@ window.HotelAuth = (function () {
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    const cachedUser = HotelAPI.getCurrentUser();
+    if (cachedUser && cachedUser.business) {
+      applyBusinessBranding(cachedUser.business);
+    }
+
     const logoutBtn = document.getElementById("hf-logout-btn");
     if (logoutBtn) {
       logoutBtn.addEventListener("click", (e) => {
@@ -135,5 +178,5 @@ window.HotelAuth = (function () {
     }
   });
 
-  return { requireAuth, logout };
+  return { requireAuth, logout, applyBusinessBranding };
 })();
